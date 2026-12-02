@@ -52,9 +52,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
-import com.litestream.app.model.ContextMenuRequest
-import com.litestream.app.model.LiteStreamCatalog
-import com.litestream.app.model.MediaItem
+import dev.asfakul.yumeiro.ui.components.litestream.ContextMenuRequest
+import dev.asfakul.yumeiro.ui.components.litestream.LiteStreamCatalog
+import dev.asfakul.yumeiro.ui.components.litestream.MediaItem
 import dev.asfakul.yumeiro.ui.theme.LiteStreamTokens
 import dev.asfakul.yumeiro.ui.theme.LocalLiteStreamColors
 import kotlin.math.roundToInt

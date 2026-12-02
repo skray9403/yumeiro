@@ -59,7 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
-import com.litestream.app.model.ScreenRoute
+import dev.asfakul.yumeiro.ui.components.litestream.ScreenRoute
 import dev.asfakul.yumeiro.ui.theme.LiteStreamMotion
 import dev.asfakul.yumeiro.ui.theme.LocalLiteStreamColors
 
