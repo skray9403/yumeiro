@@ -113,7 +113,11 @@ fun previewPaletteFor(mode: ThemeMode, systemDark: Boolean, current: MtPalette):
 
 @Composable
 fun MTPlayerTheme(palette: MtPalette = rememberMtPalette(), content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalMtPalette provides palette) {
+    val liteStreamColors = rememberLiteStreamColors(palette)
+    CompositionLocalProvider(
+        LocalMtPalette provides palette,
+        LocalLiteStreamColors provides liteStreamColors,
+    ) {
         MaterialTheme(
             colorScheme = palette.toColorScheme(),
             typography = Typography,
