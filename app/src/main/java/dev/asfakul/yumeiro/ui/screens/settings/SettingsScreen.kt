@@ -301,17 +301,16 @@ private fun SettingsHero(query: String, onQuery: (String) -> Unit) {
     val p = dev.asfakul.yumeiro.ui.theme.LocalMtPalette.current
     val shape = dev.asfakul.yumeiro.ui.theme.Yume.shapeLg
     Column(
-        Modifier.fillMaxWidth().clip(shape)
-            .background(Brush.linearGradient(listOf(p.accent.copy(alpha = if (p.isDark) 0.16f else 0.12f), BrandGold.copy(alpha = 0.06f), Color.Transparent)))
-            .border(1.dp, dev.asfakul.yumeiro.ui.components.rememberMoonHairline(), shape)
-            .padding(16.dp).testTag("settings_hero_home"),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .padding(18.dp).testTag("settings_hero_home"),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             YumeiroMark(Modifier.size(40.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(dev.asfakul.yumeiro.ui.components.kanaOverline("設定", "Settings"), style = dev.asfakul.yumeiro.ui.theme.OverlineStyle, maxLines = 1)
-                Text("Make Yumeiro yours", color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Settings", color = MaterialTheme.colorScheme.onSurface, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
         Spacer(Modifier.height(12.dp))

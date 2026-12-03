@@ -236,23 +236,15 @@ private fun ShortsPlayer(items: List<YtItem>, startIndex: Int, onClose: () -> Un
     // inflates a PlayerView or builds a new TextureView (a 700+ ms main-thread stall on api36, run 44910278641).
     @Composable
     fun VideoView(item: YtItem, page: Int, modifier: Modifier) {
-        AndroidView(
-            factory = { ctx ->
-                ShortsWindow.viewsCreated.incrementAndGet()
-                (android.view.LayoutInflater.from(ctx).inflate(dev.asfakul.yumeiro.R.layout.yumeiro_player_view, null) as PlayerView).apply {
-                    useController = false
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                    layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                }
-            },
-            update = { v ->
-                if (v.player !== lease?.player) v.player = lease?.player
-                val m = resize[item.id] ?: AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                if (v.resizeMode != m) v.resizeMode = m
-            },
-            onRelease = { v -> v.player = null },
-            modifier = modifier.testTag(if (framed[item.id] == true) "shorts_frame_$page" else "shorts_video_$page"),
-        )
+        androidx.compose.runtime.LaunchedEffect(Unit) { ShortsWindow.viewsCreated.incrementAndGet() }
+        val activePlayer = lease?.player
+        if (activePlayer != null) {
+            androidx.media3.ui.compose.PlayerSurface(
+                player = activePlayer,
+                surfaceType = androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW,
+                modifier = modifier.testTag(if (framed[item.id] == true) "shorts_frame_$page" else "shorts_video_$page"),
+            )
+        }
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black).testTag("shorts_player")) {

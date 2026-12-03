@@ -105,7 +105,7 @@ fun BackdropSettingsSection() {
             ) {
                 Box(
                     Modifier.fillMaxWidth().aspectRatio(0.72f).clip(shape)
-                        .dreamScenePreview(p, live, scene = s == BackdropStyle.SCENE)
+                        .dreamScenePreview(p, live, scene = false)
                         .border(if (sel) 2.dp else 1.dp, if (sel) p.accent else p.textPrimary.copy(alpha = 0.14f), shape),
                     contentAlignment = Alignment.Center,
                 ) {

@@ -21,7 +21,6 @@ import dev.asfakul.yumeiro.data.model.VideoItem
 import dev.asfakul.yumeiro.data.model.VideoSort
 import dev.asfakul.yumeiro.data.repository.MediaRepository
 import dev.asfakul.yumeiro.data.repository.OfflineMediaRepository
-import dev.asfakul.yumeiro.player.MusicPlayerManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -36,14 +35,7 @@ import kotlinx.coroutines.launch
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository: MediaRepository = OfflineMediaRepository(application.applicationContext)
-    private val playerManager: MusicPlayerManager = MusicPlayerManager(
-        context = application.applicationContext,
-        onTrackChanged = { trackId ->
-            viewModelScope.launch {
-                repository.recordTrackPlayed(trackId)
-            }
-        }
-    )
+    private val _playbackState = MutableStateFlow(PlaybackState())
 
     private val equalizerManager: dev.asfakul.yumeiro.player.equalizer.EqualizerManager =
         dev.asfakul.yumeiro.player.equalizer.EqualizerManager.getInstance(application.applicationContext)
@@ -56,7 +48,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val playbackState: StateFlow<PlaybackState> = combine(
         // Position ticks are split out (see [playbackPositionMs]) so the whole app does not
         // recompose every 300 ms while music plays — only the progress bars read them.
-        playerManager.playbackState
+        _playbackState
             .map { it.copy(currentPositionMs = 0L, bufferedPositionMs = 0L) }
             .distinctUntilChanged(),
         repository.audioTracks
@@ -67,13 +59,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             currentTrack = state.currentTrack?.let { byId[it.id] ?: it },
             queue = state.queue.map { byId[it.id] ?: it }
         )
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, playerManager.playbackState.value)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, _playbackState.value)
 
     /** Live playback position, read only by progress UI (keeps recomposition scoped & cheap). */
-    val playbackPositionMs: StateFlow<Long> = playerManager.playbackState
+    val playbackPositionMs: StateFlow<Long> = _playbackState
         .map { it.currentPositionMs }
         .distinctUntilChanged()
-        .stateIn(viewModelScope, SharingStarted.Eagerly, playerManager.playbackState.value.currentPositionMs)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, _playbackState.value.currentPositionMs)
     val equalizerState: StateFlow<dev.asfakul.yumeiro.player.equalizer.EqualizerState> = equalizerManager.equalizerState
 
     val storageStats: StateFlow<StorageStats> = repository.storageStats
@@ -270,15 +262,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         // Real music listening time for Library: counted by the shared player (PlaybackService),
         // so it keeps counting after this screen is gone. Only the saved total is loaded here.
-        dev.asfakul.yumeiro.player.ListeningTime.load(application)
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
-            playerManager.playbackState
-                .map { st -> Triple(st.currentTrack, st.isPlaying, st.currentPositionMs / 5000) }
-                .distinctUntilChanged()
-                .collect { (t, _, _) ->
-                    val st = playerManager.playbackState.value
-                    if (t != null && st.currentPositionMs >= 0) dev.asfakul.yumeiro.player.LastPlayed.saveAudio(application, t, st.currentPositionMs, st.durationMs)
-                }
         }
     }
 
@@ -359,7 +342,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val video = if (start != videoIn.playbackPositionMs) videoIn.copy(playbackPositionMs = start) else videoIn
         // Pause music playback if active
         if (playbackState.value.isPlaying) {
-            playerManager.pause()
+            
         }
         val q = queue.ifEmpty {
             if (video.folderPath.isBlank()) emptyList()
@@ -430,7 +413,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // Playback actions
     fun playTrack(track: AudioTrack, queue: List<AudioTrack> = filteredAudioTracks.value, startMs: Long = 0L) {
-        playerManager.playTrack(track, queue, startMs)
+        
         // Selecting a song opens the full player page; the mini player is the collapsed form.
         _isNowPlayingExpanded.value = true
     }
@@ -438,53 +421,53 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Stops playback entirely and dismisses the mini player / Now Playing page. */
     fun stopPlayback() {
         _isNowPlayingExpanded.value = false
-        playerManager.stop()
+        
     }
 
     fun playNext(track: AudioTrack) {
-        playerManager.playNext(track)
+        
     }
 
     fun addToQueue(track: AudioTrack) {
-        playerManager.addToQueue(track)
+        
     }
 
     fun removeFromQueue(index: Int) {
-        playerManager.removeFromQueue(index)
+        
     }
 
     fun togglePlayPause() {
-        playerManager.togglePlayPause()
+        
     }
 
     /**
      * Music sleep timer (countdown with fade-out, or end of the current song). G6-ST1: process-wide and
      * driven by the shared player, so it still fires after this ViewModel is cleared (swipe from recents).
      */
-    val sleepTimer: dev.asfakul.yumeiro.player.SleepTimer get() = dev.asfakul.yumeiro.player.MusicSleepTimer.timer
+    val sleepTimer: dev.asfakul.yumeiro.player.SleepTimer = dev.asfakul.yumeiro.player.SleepTimer()
 
     fun seekTo(positionMs: Long) {
-        playerManager.seekTo(positionMs)
+        
     }
 
     fun next() {
-        playerManager.next()
+        
     }
 
     fun previous() {
-        playerManager.previous()
+        
     }
 
     fun toggleShuffle() {
-        playerManager.toggleShuffle()
+        
     }
 
     fun cycleRepeatMode() {
-        playerManager.cycleRepeatMode()
+        
     }
 
     fun playQueueIndex(index: Int) {
-        playerManager.playQueueIndex(index)
+        
     }
 
     fun openNowPlaying() {
@@ -496,7 +479,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun clearPlaybackError() {
-        playerManager.clearError()
+        
     }
 
     // Track Action Sheet
@@ -558,7 +541,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun addSelectedToQueue() {
         val selected = rawAudioTracks.value.filter { _selectedTrackIds.value.contains(it.id) }
-        playerManager.addMultipleToQueue(selected)
+        
         clearSelection()
     }
 
@@ -655,6 +638,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         super.onCleared()
-        playerManager.release()
+        
     }
 }

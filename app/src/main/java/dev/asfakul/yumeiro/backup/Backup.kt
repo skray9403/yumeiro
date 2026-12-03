@@ -154,7 +154,6 @@ object Backup {
         val app = context.applicationContext
         val now = System.currentTimeMillis()
         dev.asfakul.yumeiro.online.OnlineHistory.flush() // R16: history is written in the background now
-        dev.asfakul.yumeiro.sources.manga.MangaLibrary.flush() // R16 (G5): so is the reading library
         val files = collect(app, sections)
         val prefs = prefsSnapshot(app, sections)
         var count = 0

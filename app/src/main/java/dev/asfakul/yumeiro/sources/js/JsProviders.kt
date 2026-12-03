@@ -28,13 +28,6 @@ import com.lagradost.cloudstream3.utils.newExtractorLink
 import dev.asfakul.yumeiro.network.NetworkClient
 import dev.asfakul.yumeiro.sources.js.JsJson.arr
 import dev.asfakul.yumeiro.sources.js.JsJson.s
-import dev.asfakul.yumeiro.sources.manga.MangaChapter
-import dev.asfakul.yumeiro.sources.manga.MangaDetails
-import dev.asfakul.yumeiro.sources.manga.MangaImage
-import dev.asfakul.yumeiro.sources.manga.MangaItem
-import dev.asfakul.yumeiro.sources.manga.MangaListPage
-import dev.asfakul.yumeiro.sources.manga.MangaPageRef
-import dev.asfakul.yumeiro.sources.manga.MangaProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
@@ -131,51 +124,3 @@ class JsVideoProvider(private val entry: JsSources.Entry, displayName: String) :
     private fun JsShapes.Item.toResult() = newAnimeSearchResponse(name, link, TvType.Anime, fix = false) { posterUrl = image }
 }
 
-/** A Mangayomi manga JavaScript source as a [MangaProvider]. */
-class JsMangaProvider(private val entry: JsSources.Entry) : MangaProvider {
-    override val id = "js:" + entry.id
-    override val name = entry.name
-    override val lang = entry.lang
-    override val ecosystem = "JavaScript"
-    override val nsfw = entry.nsfw
-    override val supportsLatest = true
-    override val baseUrl = entry.raw.s("baseUrl")
-
-    private val engine get() = JsSources.engine(entry)
-
-    override fun coverHeaders(): Map<String, String> = baseUrl?.takeIf { it.startsWith("http") }?.let { mapOf("Referer" to it.trimEnd('/') + "/") }.orEmpty()
-
-    private fun page(e: JsonElement) = JsShapes.pages(e).let { (items, next) -> MangaListPage(items.map { MangaItem(id, it.link, it.name, it.image) }, next) }
-
-    override suspend fun popular(page: Int) = page(engine.call("getPopular($page)"))
-    override suspend fun latest(page: Int) = page(engine.call("getLatestUpdates($page)"))
-    override suspend fun search(query: String, page: Int) = page(engine.call("search(${q(query)}, $page, extention.getFilterList() || [])"))
-
-    override suspend fun details(url: String): MangaDetails {
-        val d = JsShapes.detail(engine.call("getDetail(${q(url)})"))
-        return MangaDetails(id, url, d.name ?: url, d.image, d.author, d.description, d.genres, JsShapes.status(d.status))
-    }
-
-    override suspend fun chapters(url: String): List<MangaChapter> = JsShapes.detail(engine.call("getDetail(${q(url)})")).chapters.map { c ->
-        MangaChapter(c.s("url").orEmpty(), c.s("name").orEmpty(), -1f, c.s("dateUpload")?.toLongOrNull() ?: 0, c.s("scanlator"))
-    }
-
-    override suspend fun pages(chapterUrl: String): List<MangaPageRef> =
-        (engine.call("getPageList(${q(chapterUrl)})") as? JsonArray).orEmpty().mapIndexedNotNull { i, p ->
-            val url = (p as? JsonPrimitive)?.contentOrNull ?: (p as? JsonObject)?.s("url") ?: return@mapIndexedNotNull null
-            // Per-page headers are kept in the url field as JSON so image() can use them.
-            val headers = (p as? JsonObject)?.get("headers")?.toString()
-            MangaPageRef(i, headers.orEmpty(), url)
-        }
-
-    override suspend fun image(page: MangaPageRef): MangaImage = withContext(Dispatchers.IO) {
-        val url = page.imageUrl ?: error("No image")
-        val pageHeaders = page.url.takeIf { it.startsWith("{") }?.let { JsJson.json.parseToJsonElement(it) as? JsonObject }
-            ?.mapValues { (_, v) -> (v as? JsonPrimitive)?.contentOrNull.orEmpty() }
-        val headers = pageHeaders ?: engine.headers(url)
-        NetworkClient.get(JsSources.appContext()).newCall(Request.Builder().url(url).headers(headers.toHeaders()).build()).execute().use { r ->
-            if (!r.isSuccessful) error("Image failed (HTTP ${r.code})")
-            MangaImage(r.body.bytes(), r.body.contentType()?.toString())
-        }
-    }
-}

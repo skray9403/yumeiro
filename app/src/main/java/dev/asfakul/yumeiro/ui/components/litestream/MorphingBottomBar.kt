@@ -7,6 +7,12 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import dev.asfakul.yumeiro.ui.theme.reducedMotion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,35 +94,39 @@ data class DockSpec(
 
 enum class RightCapsuleMode { SEARCH, MORE, GEAR, NONE }
 
+/**
+ * Exact zero-sum 324dp x 52dp geometry:
+ * leftW + leftGap + centerW + rightGap + rightW == 324f ALWAYS.
+ */
 fun dockSpecFor(route: ScreenRoute): DockSpec = when (route) {
     ScreenRoute.Home -> DockSpec(
-        leftW = 0f, leftGap = 0f, centerW = 296f, rightGap = 10f, rightW = 58f,
+        leftW = 0f, leftGap = 0f, centerW = 262f, rightGap = 10f, rightW = 52f,
         leftIconMorph = 0f, tabPos = 0f, opTabs = 1f, opTitle = 0f, opSearch = 0f, opPlayer = 0f,
         rightCast = 0f, rightCc = 0f, rightMode = RightCapsuleMode.SEARCH, cinema = false
     )
     ScreenRoute.Library -> DockSpec(
-        leftW = 0f, leftGap = 0f, centerW = 296f, rightGap = 10f, rightW = 58f,
+        leftW = 0f, leftGap = 0f, centerW = 262f, rightGap = 10f, rightW = 52f,
         leftIconMorph = 0f, tabPos = 1f, opTabs = 1f, opTitle = 0f, opSearch = 0f, opPlayer = 0f,
         rightCast = 0f, rightCc = 0f, rightMode = RightCapsuleMode.SEARCH, cinema = false
     )
     ScreenRoute.Search -> DockSpec(
-        leftW = 58f, leftGap = 10f, centerW = 296f, rightGap = 0f, rightW = 0f,
+        leftW = 52f, leftGap = 10f, centerW = 262f, rightGap = 0f, rightW = 0f,
         leftIconMorph = 1f, tabPos = 0f, opTabs = 0f, opTitle = 0f, opSearch = 1f, opPlayer = 0f,
         rightCast = 0f, rightCc = 0f, rightMode = RightCapsuleMode.NONE, cinema = false
     )
     is ScreenRoute.Player -> DockSpec(
-        leftW = 58f, leftGap = 8f, centerW = 158f, rightGap = 8f, rightW = 132f,
+        leftW = 52f, leftGap = 8f, centerW = 136f, rightGap = 8f, rightW = 120f,
         leftIconMorph = 0f, tabPos = 0f, opTabs = 0f, opTitle = 0f, opSearch = 0f, opPlayer = 1f,
         rightCast = 1f, rightCc = 1f, rightMode = RightCapsuleMode.GEAR, cinema = true
     )
     is ScreenRoute.Detail,
     ScreenRoute.SettingsHub -> DockSpec(
-        leftW = 58f, leftGap = 9f, centerW = 230f, rightGap = 9f, rightW = 58f,
+        leftW = 52f, leftGap = 8f, centerW = 204f, rightGap = 8f, rightW = 52f,
         leftIconMorph = 0f, tabPos = 0f, opTabs = 0f, opTitle = 1f, opSearch = 0f, opPlayer = 0f,
         rightCast = 0f, rightCc = 0f, rightMode = RightCapsuleMode.MORE, cinema = false
     )
     is ScreenRoute.SettingsSub -> DockSpec(
-        leftW = 58f, leftGap = 10f, centerW = 296f, rightGap = 0f, rightW = 0f,
+        leftW = 52f, leftGap = 10f, centerW = 262f, rightGap = 0f, rightW = 0f,
         leftIconMorph = 0f, tabPos = 0f, opTabs = 0f, opTitle = 1f, opSearch = 0f, opPlayer = 0f,
         rightCast = 0f, rightCc = 0f, rightMode = RightCapsuleMode.NONE, cinema = false
     )
@@ -177,10 +187,13 @@ fun MorphingBottomBar(
         baseSpec
     }
 
-    val springSpec = remember { LiteStreamMotion.dockSpring<Float>() }
+    val reduced = reducedMotion()
+    val springSpec = remember(reduced) { if (reduced) snap() else LiteStreamMotion.dockSpring<Float>() }
+    val dpSpec = remember(reduced) { if (reduced) snap<androidx.compose.ui.unit.Dp>() else LiteStreamMotion.dockSpring() }
+    val colorSpec = remember(reduced) { if (reduced) snap<Color>() else LiteStreamMotion.dockSpring() }
     val isScrubbing = predictiveBackProgress > 0f
 
-    val leftW by animateFloatAsState(targetSpec.leftW, if (isScrubbing) LiteStreamMotion.snappySpring() else springSpec, label = "leftW")
+    val leftW by animateFloatAsState(targetSpec.leftW, if (reduced) snap() else if (isScrubbing) LiteStreamMotion.snappySpring() else springSpec, label = "leftW")
     val leftGap by animateFloatAsState(targetSpec.leftGap, springSpec, label = "leftGap")
     val centerW by animateFloatAsState(targetSpec.centerW, springSpec, label = "centerW")
     val rightGap by animateFloatAsState(targetSpec.rightGap, springSpec, label = "rightGap")
@@ -200,13 +213,13 @@ fun MorphingBottomBar(
     val dockAlpha by animateFloatAsState(if (isHidden) 0f else 1f, springSpec, label = "dockAlpha")
     val dockTranslationY by animateDpAsState(
         targetValue = if (isHidden) 96.dp else if (currentRoute.isRootTab && isCompacted) 4.dp else 0.dp,
-        animationSpec = LiteStreamMotion.dockSpring(),
+        animationSpec = dpSpec,
         label = "dockY"
     )
 
-    val capsuleBg by animateColorAsState(if (targetSpec.cinema) ext.cinemaDockBg else ext.dockPillBg, label = "capsuleBg")
-    val capsuleFg by animateColorAsState(if (targetSpec.cinema) Color.White else MaterialTheme.colorScheme.onSurface, label = "capsuleFg")
-    val capsuleBorder by animateColorAsState(if (targetSpec.cinema) Color.White.copy(alpha = 0.14f) else ext.dockPillBorder, label = "capsuleBorder")
+    val capsuleBg by animateColorAsState(if (targetSpec.cinema) ext.cinemaDockBg else ext.dockPillBg, animationSpec = colorSpec, label = "capsuleBg")
+    val capsuleFg by animateColorAsState(if (targetSpec.cinema) Color.White else MaterialTheme.colorScheme.onSurface, animationSpec = colorSpec, label = "capsuleFg")
+    val capsuleBorder by animateColorAsState(if (targetSpec.cinema) Color.White.copy(alpha = 0.14f) else ext.dockPillBorder, animationSpec = colorSpec, label = "capsuleBorder")
 
     Box(
         modifier = modifier
@@ -233,11 +246,12 @@ fun MorphingBottomBar(
                     modifier = Modifier
                         .width(leftW.dp)
                         .height(dockH)
-                        .alpha((leftW / 58f).coerceIn(0f, 1f)),
+                        .graphicsLayer { alpha = (leftW / 52f).coerceIn(0f, 1f) }
+                        .semantics { contentDescription = if (leftMorph > 0.5f) "Close" else "Navigate back" },
                     shape = CircleShape,
                     color = capsuleBg,
                     border = BorderStroke(1.dp, capsuleBorder),
-                    shadowElevation = 8.dp,
+                    shadowElevation = 0.dp,
                     onClick = onBackClick
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -255,7 +269,7 @@ fun MorphingBottomBar(
                 shape = CircleShape,
                 color = capsuleBg,
                 border = BorderStroke(1.dp, capsuleBorder),
-                shadowElevation = 8.dp
+                shadowElevation = 0.dp
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     if (opTabs > 0.02f) {
@@ -263,12 +277,12 @@ fun MorphingBottomBar(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(4.dp)
-                                .alpha(opTabs)
+                                .graphicsLayer { alpha = opTabs }
                         ) {
                             val halfWidth = ((centerW - 8f) / 2f).coerceAtLeast(0f)
                             Box(
                                 modifier = Modifier
-                                    .offset(x = (halfWidth * tabPos).dp)
+                                    .graphicsLayer { translationX = (halfWidth * tabPos).dp.toPx() }
                                     .width(halfWidth.dp)
                                     .fillMaxHeight()
                                     .clip(CircleShape)
@@ -286,7 +300,7 @@ fun MorphingBottomBar(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(horizontal = 20.dp)
-                                .alpha(opTitle),
+                                .graphicsLayer { alpha = opTitle },
                             contentAlignment = Alignment.CenterStart
                         ) {
                             Text(
@@ -305,7 +319,7 @@ fun MorphingBottomBar(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(horizontal = 16.dp)
-                                .alpha(opSearch),
+                                .graphicsLayer { alpha = opSearch },
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
@@ -333,11 +347,11 @@ fun MorphingBottomBar(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(horizontal = 10.dp)
-                                .alpha(opPlayer),
+                                .graphicsLayer { alpha = opPlayer },
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Box(modifier = Modifier.size(38.dp).clip(CircleShape).clickable(onClick = onRewindClick), contentAlignment = Alignment.Center) {
+                            Box(modifier = Modifier.size(width = 40.dp, height = 48.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Rewind 10 seconds", onClick = onRewindClick), contentAlignment = Alignment.Center) {
                                 Icon(Icons.Outlined.FastRewind, contentDescription = "Rewind 10s", tint = Color.White, modifier = Modifier.size(21.dp))
                             }
                             Surface(
@@ -355,7 +369,7 @@ fun MorphingBottomBar(
                                     )
                                 }
                             }
-                            Box(modifier = Modifier.size(38.dp).clip(CircleShape).clickable(onClick = onForwardClick), contentAlignment = Alignment.Center) {
+                            Box(modifier = Modifier.size(width = 40.dp, height = 48.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Forward 10 seconds", onClick = onForwardClick), contentAlignment = Alignment.Center) {
                                 Icon(Icons.Outlined.FastForward, contentDescription = "Forward 10s", tint = Color.White, modifier = Modifier.size(21.dp))
                             }
                         }
@@ -370,11 +384,11 @@ fun MorphingBottomBar(
                     modifier = Modifier
                         .width(rightW.dp)
                         .height(dockH)
-                        .alpha((rightW / 58f).coerceIn(0f, 1f)),
+                        .graphicsLayer { alpha = (rightW / 52f).coerceIn(0f, 1f) },
                     shape = CircleShape,
                     color = capsuleBg,
                     border = BorderStroke(1.dp, capsuleBorder),
-                    shadowElevation = 8.dp
+                    shadowElevation = 0.dp
                 ) {
                     if (targetSpec.rightMode == RightCapsuleMode.GEAR && rightW > 96f) {
                         Row(
@@ -382,13 +396,13 @@ fun MorphingBottomBar(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceEvenly
                         ) {
-                            Box(modifier = Modifier.size(38.dp).clip(CircleShape).clickable(onClick = onCastClick), contentAlignment = Alignment.Center) {
+                            Box(modifier = Modifier.size(width = 36.dp, height = 48.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Cast", onClick = onCastClick), contentAlignment = Alignment.Center) {
                                 Icon(Icons.Outlined.Cast, contentDescription = "Cast", tint = Color.White, modifier = Modifier.size(19.dp))
                             }
-                            Box(modifier = Modifier.size(38.dp).clip(CircleShape).clickable(onClick = onCcClick), contentAlignment = Alignment.Center) {
+                            Box(modifier = Modifier.size(width = 36.dp, height = 48.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Audio and subtitles", onClick = onCcClick), contentAlignment = Alignment.Center) {
                                 Icon(Icons.Outlined.ClosedCaption, contentDescription = "Audio & Subtitles", tint = Color.White, modifier = Modifier.size(20.dp))
                             }
-                            Box(modifier = Modifier.size(38.dp).clip(CircleShape).clickable(onClick = onMoreOrGearClick), contentAlignment = Alignment.Center) {
+                            Box(modifier = Modifier.size(width = 36.dp, height = 48.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Player settings", onClick = onMoreOrGearClick), contentAlignment = Alignment.Center) {
                                 Icon(Icons.Outlined.Settings, contentDescription = "Player settings", tint = Color.White, modifier = Modifier.size(19.dp))
                             }
                         }
@@ -396,7 +410,10 @@ fun MorphingBottomBar(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .clickable {
+                                .clickable(
+                                    role = Role.Button,
+                                    onClickLabel = if (targetSpec.rightMode == RightCapsuleMode.SEARCH) "Search" else "More options",
+                                ) {
                                     if (targetSpec.rightMode == RightCapsuleMode.SEARCH) onSearchClick()
                                     else onMoreOrGearClick()
                                 },
@@ -431,9 +448,15 @@ private fun DockTabItem(
     Row(
         modifier = modifier
             .fillMaxHeight()
+            .semantics {
+                this.selected = selected
+                this.contentDescription = label
+            }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
+                role = Role.Tab,
+                onClickLabel = label,
                 onClick = onClick
             ),
         verticalAlignment = Alignment.CenterVertically,

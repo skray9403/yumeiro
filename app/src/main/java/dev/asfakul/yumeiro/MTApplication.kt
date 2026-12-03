@@ -97,8 +97,7 @@ class MTApplication : Application(), ImageLoaderFactory {
             // the first composition on main. Icon getters cache what they build; a race only builds twice.
             runCatching {
                 dev.asfakul.yumeiro.ui.screens.online.videoSourceOptions(0, 0, true)
-                dev.asfakul.yumeiro.ui.screens.music.musicSourceOptions(0, true)
-            }
+                            }
             // Background work for online videos: new-episode checks and unfinished downloads.
             runCatching { dev.asfakul.yumeiro.online.NewEpisodesWorker.schedule(app) }
             // Feed (new extensions / playlists / news) and occasional suggestions (each switchable in Settings).

@@ -66,7 +66,6 @@ import dev.asfakul.yumeiro.ui.theme.BrandCyan
 import dev.asfakul.yumeiro.ui.theme.BrandViolet
 import dev.asfakul.yumeiro.ui.theme.DarkOutline
 import dev.asfakul.yumeiro.ui.theme.DarkSurfaceContainerHigh
-import dev.asfakul.yumeiro.ui.theme.DayPart
 import dev.asfakul.yumeiro.ui.theme.OnAccent
 import dev.asfakul.yumeiro.ui.theme.SpotifyGreen
 import dev.asfakul.yumeiro.ui.theme.TextPrimary
@@ -74,7 +73,6 @@ import dev.asfakul.yumeiro.ui.theme.TextSecondary
 import dev.asfakul.yumeiro.ui.theme.TextTertiary
 import dev.asfakul.yumeiro.ui.theme.ThemeMode
 import dev.asfakul.yumeiro.ui.theme.ThemeSettings
-import dev.asfakul.yumeiro.ui.theme.currentDayPart
 import dev.asfakul.yumeiro.ui.theme.palette
 
 object DeveloperInfo {
@@ -102,7 +100,6 @@ fun AppearanceSettingsCard() {
     val context = LocalContext.current
     remember(context) { ThemeSettings.init(context); ThemeSettings }
     val mode by ThemeSettings.mode.collectAsState()
-    val amoled by ThemeSettings.amoled.collectAsState()
     val ambient by ThemeSettings.ambient.collectAsState()
     val kana by ThemeSettings.kana.collectAsState()
     SettingsCard {
@@ -129,21 +126,6 @@ fun AppearanceSettingsCard() {
                 )
             }
         }
-        if (mode == ThemeMode.TIME) {
-            Spacer(Modifier.height(8.dp))
-            val now = currentDayPart()
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                DayPart.entries.forEach { part ->
-                    val p = part.palette()
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(
-                            Modifier.size(34.dp).clip(CircleShape)
-                                .background(Brush.linearGradient(listOf(p.background, p.accent)))
-                                .then(if (part == now) Modifier.border(2.dp, SpotifyGreen, CircleShape) else Modifier),
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(part.label, color = if (part == now) SpotifyGreen else TextTertiary, fontSize = 10.sp, maxLines = 1)
-                    }
                 }
             }
         }
@@ -151,14 +133,6 @@ fun AppearanceSettingsCard() {
         AccentToneSection(mode)
         SettingsDivider()
         BackdropSettingsSection()
-        SettingsDivider()
-        SettingsToggleRow(
-            title = "Pure black (AMOLED)",
-            subtitle = "Use true black backgrounds in dark themes",
-            checked = amoled,
-            onCheckedChange = { ThemeSettings.setAmoled(context, it) },
-            testTag = "toggle_amoled",
-        )
         SettingsDivider()
         SettingsToggleRow(
             title = "Ambient colour from artwork",

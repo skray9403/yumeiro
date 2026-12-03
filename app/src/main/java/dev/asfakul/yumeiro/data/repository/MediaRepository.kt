@@ -706,7 +706,8 @@ class OfflineMediaRepository(
         dev.asfakul.yumeiro.stats.ActivityLog.addPlay(context, dev.asfakul.yumeiro.stats.StatsMath.Kind.MUSIC)
         // Recently played (front, max 50) and play counts. The same rule records plays made with
         // no screen listening (G5-PC1, MusicPlayHistory).
-        val (recent, counts) = dev.asfakul.yumeiro.data.MusicPlayHistory.next(_recentlyPlayedIds.value, _playCounts.value, trackId)
+        val recent = (listOf(trackId) + _recentlyPlayedIds.value.filter { it != trackId }).take(50)
+        val counts = _playCounts.value + (trackId to ((_playCounts.value[trackId] ?: 0) + 1))
         _recentlyPlayedIds.value = recent
         _playCounts.value = counts
         val count = counts[trackId] ?: 0
@@ -857,8 +858,8 @@ class OfflineMediaRepository(
         const val KEY_FAVORITES = "favorite_track_ids"
         val SEEDED_DEMO = setOf("workout_mix", "chill_vibes")
         const val KEY_PLAYLISTS = "playlists_json"
-        const val KEY_RECENT = dev.asfakul.yumeiro.data.MusicPlayHistory.KEY_RECENT
-        const val KEY_PLAY_COUNTS = dev.asfakul.yumeiro.data.MusicPlayHistory.KEY_PLAY_COUNTS
+        const val KEY_RECENT = "recently_played_ids"
+        const val KEY_PLAY_COUNTS = "play_counts"
     }
 
 }
