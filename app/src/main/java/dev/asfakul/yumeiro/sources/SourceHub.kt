@@ -48,7 +48,6 @@ object SourceHub {
         _state.update { it.copy(video = it.video + (bridge to apis), generation = it.generation + 1) }
         runCatching { ExtensionManager.bumpGeneration() }
     }
-    }
 
     fun remove(bridge: String) {
         _state.update { it.copy(video = it.video - bridge, generation = it.generation + 1) }

@@ -126,9 +126,6 @@ fun AppearanceSettingsCard() {
                 )
             }
         }
-                }
-            }
-        }
         SettingsDivider()
         AccentToneSection(mode)
         SettingsDivider()
