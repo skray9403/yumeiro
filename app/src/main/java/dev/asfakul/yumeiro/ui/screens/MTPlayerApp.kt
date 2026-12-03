@@ -1594,7 +1594,7 @@ fun MTPlayerApp(
                 onPrepare = { place ->
                     when (place) {
                         dev.asfakul.yumeiro.ui.screens.extras.TourPlace.HOME -> navigateTop(Screen.Home.route)
-                        dev.asfakul.yumeiro.ui.screens.extras.TourPlace.MUSIC -> navigateTop(Screen.Music.route)
+                        dev.asfakul.yumeiro.ui.screens.extras.TourPlace.MUSIC -> navigateTop(Screen.Library.route)
                         dev.asfakul.yumeiro.ui.screens.extras.TourPlace.VIDEOS_YUMIX -> openVideos(dev.asfakul.yumeiro.ui.screens.online.VideoSource.ONLINE)
                         dev.asfakul.yumeiro.ui.screens.extras.TourPlace.LIBRARY -> navigateTop(Screen.Library.route)
                     }
@@ -1699,7 +1699,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 private fun isSubRoute(route: String?): Boolean =
     route != null && route !in TabRoutes
 
-private val TabRoutes = setOf(Screen.Home.route, Screen.Music.route, Screen.Videos.route, Screen.Stream.route, Screen.Library.route)
+private val TabRoutes = setOf(Screen.Home.route, Screen.Videos.route, Screen.Stream.route, Screen.Library.route)
 
 
 /** The activity behind a Compose context (contexts can be wrapped). */
