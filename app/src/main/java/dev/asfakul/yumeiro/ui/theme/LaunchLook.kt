@@ -36,9 +36,8 @@ object LaunchLook {
     /** Pure: the theme's darkness without Compose (the same rules as [rememberMtPalette]). */
     fun isDark(mode: ThemeMode, systemDark: Boolean, hour: Int): Boolean = when (mode) {
         ThemeMode.LIGHT -> false
-        ThemeMode.DARK, ThemeMode.AFTERGLOW -> true
+        ThemeMode.DARK -> true
         ThemeMode.SYSTEM, ThemeMode.DYNAMIC -> systemDark
-        ThemeMode.TIME -> dayPartFor(hour).palette().isDark
     }
 
     /** Before setContent: the saved theme's look (prefs are already read for the theme itself). */
@@ -47,7 +46,7 @@ object LaunchLook {
         val night = (activity.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
         val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-        apply(activity, lookFor(isDark(ThemeSettings.mode.value, night, hour), ThemeSettings.amoled.value))
+        apply(activity, lookFor(isDark(ThemeSettings.mode.value, night, hour), false))
     }
 
     /** Paints the window and (Android 13+) sets the next system splash. Cheap; safe to repeat. */

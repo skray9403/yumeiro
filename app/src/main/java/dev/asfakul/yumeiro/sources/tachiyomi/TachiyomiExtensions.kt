@@ -399,15 +399,13 @@ object TachiyomiExtensions {
                 }
                 installed += result.info.copy(iconUrl = prefs(context).getString("icon:" + result.info.pkg, null))
                 result.anime.filterIsInstance<AnimeCatalogueSource>().let(anime::addAll)
-                result.manga.filterIsInstance<CatalogueSource>().let(manga::addAll)
-            }
+                            }
         }
         val taken = HashSet<String>()
         val animeApis = anime.map { src ->
             AniyomiProvider(src, SourceHub.uniqueName(src.name, src.lang, taken).also(taken::add))
         }
         SourceHub.publishVideo("aniyomi", SourceHub.Ecosystem.ANIYOMI, animeApis)
-        SourceHub.publishManga("mihon", manga.map { MihonMangaProvider(it, MemoStore(File(context.filesDir, "tachiyomi/memo/${it.id}.json"))) })
         _state.update { State(repos, installed.sortedBy { it.name.lowercase() }, ready = true) }
     }
 

@@ -7,7 +7,6 @@ package dev.asfakul.yumeiro.sources
 
 import com.lagradost.cloudstream3.MainAPI
 import dev.asfakul.yumeiro.online.ExtensionManager
-import dev.asfakul.yumeiro.sources.manga.MangaProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,7 +34,6 @@ object SourceHub {
 
     data class State(
         val video: Map<String, List<MainAPI>> = emptyMap(),
-        val manga: Map<String, List<MangaProvider>> = emptyMap(),
         val generation: Int = 0,
     )
 
@@ -51,20 +49,12 @@ object SourceHub {
         runCatching { ExtensionManager.bumpGeneration() }
     }
 
-    fun publishManga(bridge: String, providers: List<MangaProvider>) {
-        _state.update { it.copy(manga = it.manga + (bridge to providers), generation = it.generation + 1) }
-    }
-
     fun remove(bridge: String) {
-        _state.update { it.copy(video = it.video - bridge, manga = it.manga - bridge, generation = it.generation + 1) }
+        _state.update { it.copy(video = it.video - bridge, generation = it.generation + 1) }
         runCatching { ExtensionManager.bumpGeneration() }
     }
 
     fun providers(): List<MainAPI> = _state.value.video.values.flatten()
-
-    fun mangaProviders(): List<MangaProvider> = _state.value.manga.values.flatten().distinctBy { it.id }
-
-    fun manga(id: String): MangaProvider? = mangaProviders().firstOrNull { it.id == id }
 
     /** Ecosystem of [api]; CloudStream when it isn't bridged. */
     fun ecosystemOf(api: MainAPI): Ecosystem = ecosystems[api.name] ?: Ecosystem.CLOUDSTREAM

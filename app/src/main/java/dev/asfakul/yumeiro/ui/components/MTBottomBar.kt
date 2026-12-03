@@ -99,14 +99,9 @@ fun MTBottomBar(
 ) {
     val palette = LocalMtPalette.current
     val reduced = reducedMotion()
-    val amoled = palette.isDark && palette.background == Color.Black
-    val barColor = when {
-        amoled -> palette.surface
-        palette.isDark -> palette.surfaceContainerHigh
-        else -> palette.surface
-    }
+    val barColor = MaterialTheme.colorScheme.surfaceContainerHigh
     val inactive = palette.textSecondary
-    val border = palette.textPrimary.copy(alpha = 0.10f)
+    val border = MaterialTheme.colorScheme.outlineVariant
     val shape = if (joinedWithMiniPlayer) {
         RoundedCornerShape(topStart = DockJunctionCorner, topEnd = DockJunctionCorner, bottomStart = DockOuterCorner, bottomEnd = DockOuterCorner)
     } else RoundedCornerShape(DockStandaloneCorner)
@@ -123,8 +118,7 @@ fun MTBottomBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(DockNavHeight)
-                .shadow(if (joinedWithMiniPlayer) 2.dp else 8.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
-                .clip(shape)
+                                .clip(shape)
                 .background(barColor, shape)
                 .border(1.dp, border, shape)
         ) {

@@ -41,19 +41,13 @@ object RegexWarmup {
     /** JVM names of the classes whose static initialiser compiles patterns. */
     val CLASSES: List<String> = listOf(
         "dev.asfakul.yumeiro.online.TitleDedupe",
-        "dev.asfakul.yumeiro.sources.novel.NovelSiteCheck",
-        "dev.asfakul.yumeiro.sources.manga.MangaChapterOrder",
         "dev.asfakul.yumeiro.adchain.AdChainPages",
-        "dev.asfakul.yumeiro.sources.novel.NovelText",
-        "dev.asfakul.yumeiro.sources.novel.NovelSources",
         "dev.asfakul.yumeiro.adchain.AdChainDestinations",
         // UI classes first: a screen's first composition is what touches them.
         "com.lagradost.cloudstream3.ui.home.HomeViewModelKt",
         "dev.asfakul.yumeiro.ui.components.ErrorHelp",
         "dev.asfakul.yumeiro.ui.components.SearchSuggestKt",
         "dev.asfakul.yumeiro.ui.screens.home.HomeOnlineKt",
-        "dev.asfakul.yumeiro.ui.screens.music.MusicMixKt",
-        "dev.asfakul.yumeiro.ui.screens.music.MusicScreenKt",
         "dev.asfakul.yumeiro.ui.screens.online.OnlineHomeHeroKt",
         "dev.asfakul.yumeiro.ui.screens.online.YumixFeed",
         "dev.asfakul.yumeiro.ui.screens.online.YumixFeed\$Category",
@@ -72,9 +66,6 @@ object RegexWarmup {
         "com.lagradost.cloudstream3.plugins.RepositoryManagerKt",
         "dev.asfakul.yumeiro.data.repository.MediaRepositoryKt",
         "dev.asfakul.yumeiro.diagnostics.CrashLog",
-        "dev.asfakul.yumeiro.lyrics.LrcParser",
-        "dev.asfakul.yumeiro.lyrics.LyricsKt",
-        "dev.asfakul.yumeiro.lyrics.TrackDetailsRepositoryKt",
         "dev.asfakul.yumeiro.network.SmartDnsKt",
         "dev.asfakul.yumeiro.notify.FcmPlan",
         "dev.asfakul.yumeiro.online.AudioLanguages",
@@ -109,8 +100,6 @@ object RegexWarmup {
         "dev.asfakul.yumeiro.stream.DiskWalaApi", // B-30 share id pattern
         "dev.asfakul.yumeiro.online.ExtensionPopups", // ADR-014 classifier words (first touch is a window check on main)
         "dev.asfakul.yumeiro.online.ExtensionCheckWindows", // ADR-059 check-window words (first touch is a window check on main)
-        "dev.asfakul.yumeiro.scrobble.ScrobbleRulesKt",
-        "dev.asfakul.yumeiro.scrobble.TrackNames",
         "dev.asfakul.yumeiro.sources.UniversalAdd",
         "dev.asfakul.yumeiro.sources.UniversalAddKt",
         "dev.asfakul.yumeiro.sources.drama.DramaHealth",
@@ -120,7 +109,6 @@ object RegexWarmup {
         "dev.asfakul.yumeiro.sources.classics.YumeiroClassicsProvider", // OWN-9 adult words, ids, query cleaning
         "dev.asfakul.yumeiro.sources.anime.YumeiroAnimeProvider", // ANIME-1 series / adult / title filters
         "dev.asfakul.yumeiro.sources.anime.AnimeRx", // ANIME-1 id / series / adult / title patterns
-        "dev.asfakul.yumeiro.sources.manga.MangaTlPlan", // F-11 bubble filter (first touch is the reader)
         "dev.asfakul.yumeiro.online.telegram.TelegramPublicKt", // F-02 public post / channel name
         "dev.asfakul.yumeiro.sources.js.JsBridgeKt",
         "dev.asfakul.yumeiro.sources.js.JsProvidersKt",
@@ -155,9 +143,6 @@ object RegexWarmup {
         "dev.asfakul.yumeiro.youtube.YtCookiePaste",
         "dev.asfakul.yumeiro.youtube.YtDiscoveryKt",
         "dev.asfakul.yumeiro.youtube.YtWatchKt",
-        "dev.asfakul.yumeiro.youtube.music.YmParser",
-        "dev.asfakul.yumeiro.youtube.music.YmParserKt",
-        "dev.asfakul.yumeiro.youtube.music.YtMusicApi",
         "eu.kanade.tachiyomi.animesource.model.Video",
     )
 }

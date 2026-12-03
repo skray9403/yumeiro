@@ -148,36 +148,26 @@ fun TsukiDialog(
     val glow = if (tone == DialogTone.NEUTRAL || tone == DialogTone.INFO) LocalAmbientColor.current?.value ?: p.accent else toneColor
     // A tone without its own icon still gets one, so meaning never rests on colour alone.
     val shownIcon: (@Composable () -> Unit)? = icon ?: tone.defaultIcon()?.let { v -> { androidx.compose.material3.Icon(v, null) } }
-    val base = if (containerColor.isSpecified()) containerColor else p.surfaceContainer
-    val surface = remember(base, glow, p.isDark) {
-        Brush.verticalGradient(
-            listOf(
-                lerpColor(base, glow, if (p.isDark) 0.16f else 0.08f),
-                base,
-                lerpColor(base, Color.Black, if (p.isDark) 0.18f else 0.02f),
-            ),
-        )
-    }
-    val seal = if (tone == DialogTone.NEUTRAL) BrandGold else toneColor
-    val hairline = remember(glow, p.isDark, seal) {
-        Brush.linearGradient(listOf(seal.copy(alpha = if (p.isDark) 0.55f else 0.7f), glow.copy(alpha = 0.18f), p.textPrimary.copy(alpha = 0.06f)))
+    val base = if (containerColor.isSpecified()) containerColor else MaterialTheme.colorScheme.surfaceContainerHigh
+    val surface = remember(base) { androidx.compose.ui.graphics.SolidColor(base) }
+    val seal = if (tone == DialogTone.NEUTRAL) MaterialTheme.colorScheme.primary else toneColor
+    val borderColor = if (tone == DialogTone.DANGER || tone == DialogTone.CRITICAL) {
+        toneColor.copy(alpha = 0.55f)
+    } else {
+        MaterialTheme.colorScheme.outlineVariant
     }
     val scale = remember { Animatable(0.92f) }
     val alpha = remember { Animatable(0f) }
     LaunchedEffect(Unit) { alpha.animateTo(1f, spring(stiffness = Spring.StiffnessMediumLow)) }
     LaunchedEffect(Unit) { scale.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)) }
     val card: @Composable () -> Unit = {
-        // Opaque surface + real border: the old version drew a gradient inside a *transparent*
-        // Surface with a shadow, which showed a dark box / broken edges behind the card on many
-        // phones (and let the page bleed through in light mode). The wash is now painted inside
-        // the clipped, opaque card.
         Surface(
             shape = shape,
             color = base,
-            contentColor = p.textPrimary,
-            shadowElevation = 16.dp,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            shadowElevation = 0.dp,
             tonalElevation = 0.dp,
-            border = androidx.compose.foundation.BorderStroke(1.dp, hairline),
+            border = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
             modifier = modifier
                 .widthIn(min = 280.dp, max = 520.dp)
                 .graphicsLayer { scaleX = scale.value; scaleY = scale.value; this.alpha = alpha.value },

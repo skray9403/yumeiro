@@ -1751,44 +1751,21 @@ private fun VideoPlayerModalContent(
             .testTag("video_player_root")
     ) {
         if (verticalMode) Box(Modifier.size(1.dp).testTag("video_vertical_mode"))
-        // Video Surface via Media3 PlayerView
-        AndroidView(
-            factory = { ctx ->
-                // Inflated so the surface type can be a TextureView (only settable from XML).
-                // Round 13: Settings → Quality and audio → Video renderer (Auto = TextureView on
-                // phones for the floating / docked players, SurfaceView on TV).
-                val surface = usesSurfaceRenderer()
-                val layout = if (surface) dev.asfakul.yumeiro.R.layout.yumeiro_player_view_surface else dev.asfakul.yumeiro.R.layout.yumeiro_player_view
-                (android.view.LayoutInflater.from(ctx).inflate(layout, null) as PlayerView).apply {
-                    player = exoPlayer
-                    useController = false
-                    this.resizeMode = resizeMode
-                    layoutParams = FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                    )
-                    // ROT-1: the fit scale depends on the laid-out sizes, so re-apply after every layout.
-                    val box = this
-                    videoSurfaceView?.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> surfaceTransform.apply(v, box) }
-                    addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> videoSurfaceView?.let { surfaceTransform.apply(it, box) } }
+        // Pure Jetpack Compose Media3 PlayerSurface (zero XML PlayerView)
+        val useSurface = usesSurfaceRenderer()
+        val z = if (docked || hideChrome) dev.asfakul.yumeiro.player.VideoZoom.State() else videoZoom
+        androidx.media3.ui.compose.PlayerSurface(
+            player = exoPlayer,
+            surfaceType = if (useSurface) androidx.media3.ui.compose.SURFACE_TYPE_SURFACE_VIEW else androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = z.scale
+                    scaleY = z.scale
+                    translationX = z.offsetX
+                    translationY = z.offsetY
+                    rotationZ = if (useSurface) 0f else chrome.rotation.toFloat()
                 }
-            },
-            update = { playerView ->
-                if (playerView.player !== exoPlayer) playerView.player = exoPlayer
-                playerView.resizeMode = resizeMode
-                // Zoom only applies to the full player; docked, floating and PiP always show 100 %.
-                val z = if (docked || hideChrome) dev.asfakul.yumeiro.player.VideoZoom.State() else videoZoom
-                // Pan limits use the picture's own size (letterboxed video is smaller than the screen).
-                // ROT-1: a SurfaceView can't be turned as a view; there the GPU effect turns the frame.
-                surfaceTransform.degrees = if (playerView.videoSurfaceView is android.view.SurfaceView) 0 else chrome.rotation
-                surfaceTransform.zoom = z
-                surfaceTransform.cover = resizeMode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                playerView.videoSurfaceView?.let { surfaceTransform.apply(it, playerView) }
-                val controlsUp = isControlsVisible && !isScreenLocked && !hideChrome
-                dev.asfakul.yumeiro.player.SubtitleStyleSettings.applyTo(playerView, subtitleStyle, if (controlsUp) seekBarTopPx else null)
-            },
-            onRelease = { playerView -> playerView.player = null },
-            modifier = Modifier.fillMaxSize()
         )
 
         // Gesture Overlay Layer (handles Taps, Double Taps, Horizontal Scrub, Vertical Brightness & Volume)

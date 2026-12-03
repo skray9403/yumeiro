@@ -862,7 +862,7 @@ fun VideoFolderCard(
                     color = TextSecondary,
                     fontSize = 11.sp
                 )
-                val shortPath = dev.asfakul.yumeiro.ui.screens.music.shortFolderPath(folder.path)
+                val shortPath = folder.path.substringAfterLast('/').ifEmpty { folder.path }
                 if (shortPath != null && shortPath != folder.name) {
                     Text(
                         text = shortPath,

@@ -201,12 +201,12 @@ object TrackV2 {
         return when (tracker) {
             "anilist" -> {
                 val id = al ?: return noMatch()
-                if (item.kind.reading) TrackReading.aniList(client, id, item.unit, total) else AniList.watched(client, id, item.unit, total)
+                AniList.watched(client, id, item.unit, total)
                 "AniList ${if (item.kind.reading) "chapter" else "episode"} ${item.unit}"
             }
             "mal" -> {
                 val id = mal ?: return noMatch()
-                if (item.kind.reading) TrackReading.myAnimeList(app, client, id, item.unit, total) else MyAnimeList.watched(app, client, id, item.unit, total)
+                MyAnimeList.watched(app, client, id, item.unit, total)
                 "MyAnimeList ${item.unit}"
             }
             "kitsu" -> { val id = mal ?: return noMatch(); Kitsu.watched(app, client, id, item.unit, total); "Kitsu episode ${item.unit}" }

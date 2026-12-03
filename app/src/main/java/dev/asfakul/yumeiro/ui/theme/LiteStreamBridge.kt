@@ -10,6 +10,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
@@ -18,11 +19,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /**
- * Motion constants ported from LiteStream v4, calibrated for 1st-party Pixel-style spring physics.
+ * Locked Motion constants calibrated for 324dp x 52dp MorphingBottomBar + 1:1 Predictive Back.
  */
 object LiteStreamMotion {
-    const val DOCK_RAIL_WIDTH_DP = 364f
-    const val DOCK_HEIGHT_DP = 58f
+    const val DOCK_RAIL_WIDTH_DP = 324f
+    const val DOCK_HEIGHT_DP = 52f
     const val DOCK_SPRING_STIFFNESS = 920f
     const val DOCK_SPRING_DAMPING_RATIO = 0.95f
     const val DOCK_SCROLL_COMPACT_SCALE = 0.84f
@@ -51,7 +52,7 @@ object LiteStreamMotion {
 }
 
 /**
- * Sizing & shape tokens ported from LiteStream v4.
+ * Sizing & shape tokens for Material 3 Expressive grouped rows and dock elements.
  */
 object LiteStreamTokens {
     val GroupOuterCorner = 24.dp
@@ -108,9 +109,25 @@ data class LiteStreamExtendedColors(
 )
 
 /**
- * Maps any Yumeiro [MtPalette] (Washi Day, Tsuki Night, Time of day, Afterglow, Material You, AMOLED)
- * into [LiteStreamExtendedColors] so LiteStream UI components preserve Yumeiro's active theme.
+ * Maps Base Material 3 Expressive ColorScheme to pure solid tonal surfaces (zero glassmorphism).
  */
+fun ColorScheme.toLiteStreamExtendedColors(): LiteStreamExtendedColors = LiteStreamExtendedColors(
+    settingsCanvas = background,
+    settingsRowSurface = surfaceContainerLow,
+    surfaceContainer = surfaceContainer,
+    surfaceContainerHigh = surfaceContainerHigh,
+    surfaceContainerHighest = surfaceContainerHighest,
+    outlineSubtle = outlineVariant,
+    accent = primary,
+    accentSoft = secondaryContainer,
+    dockPillBg = surfaceContainerHigh,
+    dockPillBorder = outlineVariant,
+    cinemaDockBg = Color(0xFF1F2227),
+    menuCardBg = surfaceContainerHigh,
+    menuHighlight = secondaryContainer,
+    heroFadeTarget = background
+)
+
 fun MtPalette.toLiteStreamExtendedColors(): LiteStreamExtendedColors = LiteStreamExtendedColors(
     settingsCanvas = background,
     settingsRowSurface = surface,
@@ -119,12 +136,12 @@ fun MtPalette.toLiteStreamExtendedColors(): LiteStreamExtendedColors = LiteStrea
     surfaceContainerHighest = surfaceVariant,
     outlineSubtle = outlineVariant,
     accent = accent,
-    accentSoft = accent.copy(alpha = if (isDark) 0.16f else 0.12f),
-    dockPillBg = navBar,
-    dockPillBorder = outline,
-    cinemaDockBg = miniPlayer,
+    accentSoft = chipSelected,
+    dockPillBg = surfaceContainerHigh,
+    dockPillBorder = outlineVariant,
+    cinemaDockBg = Color(0xFF1F2227),
     menuCardBg = surfaceContainerHigh,
-    menuHighlight = accent.copy(alpha = if (isDark) 0.22f else 0.14f),
+    menuHighlight = chipSelected,
     heroFadeTarget = background
 )
 

@@ -54,14 +54,15 @@ import dev.asfakul.yumeiro.ui.theme.BackdropSettings
 import dev.asfakul.yumeiro.ui.theme.BackdropStyle
 import dev.asfakul.yumeiro.ui.theme.LocalMtPalette
 import dev.asfakul.yumeiro.ui.theme.MtPalette
-import dev.asfakul.yumeiro.ui.theme.buildScene
 import kotlinx.coroutines.launch
 
 /** A small live preview of a theme's 夢色 scene (same renderer as the page backdrop). */
-fun Modifier.dreamScenePreview(p: MtPalette, intensity: Float = 1f, scene: Boolean = true): Modifier = drawWithCache {
-    val layer = if (scene) buildScene(p, size.width, size.height, intensity) else null
-    val brush = Brush.verticalGradient(0f to p.bgTop, 0.42f to p.bgMid, 1f to p.bgBottom)
-    onDrawBehind { drawRect(brush); layer?.draw(this, 0f) }
+fun Modifier.dreamScenePreview(
+    p: MtPalette,
+    @Suppress("UNUSED_PARAMETER") intensity: Float = 1f,
+    @Suppress("UNUSED_PARAMETER") scene: Boolean = true,
+): Modifier = drawWithCache {
+    onDrawBehind { drawRect(p.background) }
 }
 
 /**
@@ -105,7 +106,7 @@ fun BackdropSettingsSection() {
             ) {
                 Box(
                     Modifier.fillMaxWidth().aspectRatio(0.72f).clip(shape)
-                        .dreamScenePreview(p, live, scene = s == BackdropStyle.SCENE)
+                        .dreamScenePreview(p, live, scene = false)
                         .border(if (sel) 2.dp else 1.dp, if (sel) p.accent else p.textPrimary.copy(alpha = 0.14f), shape),
                     contentAlignment = Alignment.Center,
                 ) {

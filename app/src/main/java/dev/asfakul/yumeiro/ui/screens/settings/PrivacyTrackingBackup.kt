@@ -68,9 +68,6 @@ import dev.asfakul.yumeiro.security.Privacy
 import dev.asfakul.yumeiro.tracking.Kitsu
 import dev.asfakul.yumeiro.tracking.Trakt
 import dev.asfakul.yumeiro.tracking.Simkl
-import dev.asfakul.yumeiro.scrobble.LastFm
-import dev.asfakul.yumeiro.scrobble.Scrobbler
-import dev.asfakul.yumeiro.lyrics.LrcLib
 import dev.asfakul.yumeiro.ui.components.AppMessages
 import dev.asfakul.yumeiro.ui.components.SubPageHeader
 import dev.asfakul.yumeiro.ui.theme.GlassFill
@@ -151,14 +148,6 @@ internal fun PrivateDownloadsRows() {
         { dev.asfakul.yumeiro.online.download.PrivateDownloads.setStealth(context, it) }, "privacy_vault_stealth")
 }
 
-/** "Find lyrics online" (LRCLIB), on Settings → Music & sound (FINAL-47; was in Tracking). */
-@Composable
-internal fun LyricsOnlineRow() {
-    val context = LocalContext.current
-    remember { LrcLib.init(context); true }
-    val lyricsOnline by LrcLib.enabled.collectAsState()
-    SettingsToggleRow("Find lyrics online", "From LRCLIB, a free open lyrics library. Sends only the song's title, artist, album and length", lyricsOnline, { LrcLib.setEnabled(context, it) }, "lyrics_online_toggle")
-}
 
 // endregion
 
@@ -169,7 +158,6 @@ private val MalBlue = androidx.compose.ui.graphics.Color(0xFF6C8EEF)
 private val KitsuOrange = androidx.compose.ui.graphics.Color(0xFFFD755C)
 private val TraktRed = androidx.compose.ui.graphics.Color(0xFFED1C24)
 private val SimklBlue = androidx.compose.ui.graphics.Color(0xFF3D9BE9)
-private val LastFmRed = androidx.compose.ui.graphics.Color(0xFFD51007)
 
 @Composable
 fun TrackingScreen(onBack: () -> Unit) {
@@ -181,8 +169,6 @@ fun TrackingScreen(onBack: () -> Unit) {
     var traktCode by remember { mutableStateOf<Trakt.DeviceCode?>(null) }
     var simklKeys by remember { mutableStateOf(false) }
     var simklCode by remember { mutableStateOf<Simkl.DeviceCode?>(null) }
-    var lastfmUrl by remember { mutableStateOf<String?>(null) }
-    var lastfmJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var editId by remember { mutableStateOf<String?>(null) }
     fun open(url: String) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         .onFailure { AppMessages.error(context, "No browser to sign in with") }
@@ -191,7 +177,7 @@ fun TrackingScreen(onBack: () -> Unit) {
         SubPageHeader(title = "Tracking", onBack = onBack, subtitle = "Watched episodes update your lists automatically")
         androidx.compose.runtime.key(refresh) {
             Column(Modifier.verticalScroll(dev.asfakul.yumeiro.ui.components.ScrollMemory.scroll("tracking")).padding(horizontal = 16.dp).padding(bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Every tracker is free. Kitsu, Simkl and Last.fm only need a sign-in; AniList, MyAnimeList and Trakt need a free key you create once. Yumeiro has no server, so your sign-in goes straight to the tracker. Each card has step-by-step instructions.",
+                Text("Every tracker is free. Kitsu and Simkl only need a sign-in; AniList, MyAnimeList and Trakt need a free key you create once. Yumeiro has no server, so your sign-in goes straight to the tracker. Each card has step-by-step instructions.",
                     color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
                 TrackingV2Card()
 
@@ -254,36 +240,6 @@ fun TrackingScreen(onBack: () -> Unit) {
                     onSignOut = { Simkl.signOut(context); refresh++ },
                 )
                 GuideCard(SetupGuides.simkl)
-
-                GroupLabel("Music")
-                TrackerCard(
-                    name = "Last.fm", tint = LastFmRed, user = LastFm.user(), configured = LastFm.configured, tag = "lastfm",
-                    onSetUp = null,
-                    onSignIn = {
-                        lastfmJob?.cancel()
-                        lastfmJob = scope.launch {
-                            runCancellable { withContext(Dispatchers.IO) { LastFm.requestToken(NetworkClient.get(context)) } }
-                                .onSuccess { (token, url) -> lastfmUrl = url; open(url)
-                                    runCancellable { withContext(Dispatchers.IO) { LastFm.awaitSession(context, NetworkClient.get(context), token) } }
-                                        .onSuccess { AppMessages.success(context, "Scrobbling to Last.fm as $it"); Scrobbler.flush(context) }
-                                        .onFailure { if (it !is kotlinx.coroutines.CancellationException) AppMessages.error(context, OnlineErrors.friendly(it)) }
-                                    lastfmUrl = null; refresh++ }
-                                .onFailure { AppMessages.error(context, OnlineErrors.friendly(it)) }
-                        }
-                    },
-                    onSignOut = { LastFm.signOut(context); refresh++ },
-                )
-                if (LastFm.user() != null) {
-                    remember { Scrobbler.init(context); true }
-                    val on by Scrobbler.enabled.collectAsState()
-                    val pending by Scrobbler.pending.collectAsState()
-                    GlassGroup {
-                        Box(Modifier.padding(horizontal = 12.dp)) {
-                            SettingsToggleRow("Scrobble what I play", if (pending > 0) "$pending waiting to be sent" else "Paused while incognito", on, { Scrobbler.setEnabled(context, it) }, "lastfm_scrobble_toggle")
-                        }
-                    }
-                }
-                GuideCard(SetupGuides.lastfm)
                 Text("Tokens and keys are encrypted with the Android Keystore and never leave the device except to talk to the tracker. They're not included in backups.",
                     color = TextTertiary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
             }
