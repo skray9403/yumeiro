@@ -71,8 +71,6 @@ import coil.compose.AsyncImage
 import dev.asfakul.yumeiro.data.model.AudioTrack
 import dev.asfakul.yumeiro.data.model.Playlist
 import dev.asfakul.yumeiro.data.model.StorageStats
-import dev.asfakul.yumeiro.sources.manga.MangaItem
-import dev.asfakul.yumeiro.sources.manga.MangaLibrary
 import dev.asfakul.yumeiro.ui.components.TrackArtwork
 import dev.asfakul.yumeiro.ui.components.formatDuration
 import dev.asfakul.yumeiro.ui.components.formatFileSize
@@ -322,58 +320,6 @@ internal fun VideoLibraryHero(historyCount: Int, savedCount: Int, downloadCount:
             LibraryTile("Watch together", "Same Wi-Fi room", Icons.Default.Groups, Modifier.weight(1f), "lib_tile_together", onTogether)
             LibraryTile("Sources", "Add-ons & servers", Icons.Default.Extension, Modifier.weight(1f), "lib_tile_sources", onSources)
         }
-    }
-}
-
-/** Reading tab: saved manga and continue reading. */
-@Composable
-fun ReadingLibraryContent(onBrowse: () -> Unit, onOpenTitle: (MangaItem) -> Unit, onOpenSources: () -> Unit, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { MangaLibrary.load(context) } }
-    val entries by MangaLibrary.entries.collectAsState()
-    val reading = remember(entries) { entries.filter { it.lastChapterUrl != null }.sortedByDescending { it.updatedAt } }
-    val saved = remember(entries) { entries.filter { it.saved }.sortedBy { it.title.lowercase() } }
-    LazyColumn(modifier.fillMaxSize().testTag("reading_library"), state = dev.asfakul.yumeiro.ui.components.ScrollMemory.list("reading_library"), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 140.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item("hero") {
-            LibraryHero(overline = "Your shelf", title = "Manga & comics", subtitle = if (entries.isEmpty()) "Read from Mihon, Aniyomi and JavaScript sources" else "${saved.size} saved · ${reading.size} in progress",
-                glyph = "本", testTag = "lib_reading_hero", onClick = onBrowse,
-                trailing = { RoundAction(Icons.AutoMirrored.Filled.MenuBook, "Browse manga", filled = true, testTag = "lib_browse_manga", onClick = onBrowse) })
-        }
-        if (reading.isNotEmpty()) {
-            item("cr_h") { LibrarySectionHeader("Continue reading") }
-            item("cr") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(reading.take(20), key = { "cr_" + it.key }) { e -> ShelfCover(e, e.lastChapterName) { onOpenTitle(MangaItem(e.providerId, e.url, e.title, e.cover)) } }
-                }
-            }
-        }
-        item("sv_h") { LibrarySectionHeader("Saved", if (saved.isEmpty()) null else "${saved.size} titles", "Browse", onBrowse) }
-        if (saved.isEmpty()) item("sv_empty") {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(GlassFill).padding(18.dp)) {
-                Text("Nothing on your shelf yet", color = TextPrimary, fontWeight = FontWeight.Bold)
-                Text("Install a manga source, open a title and tap Save. Reading progress is kept on this phone.", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
-                Spacer(Modifier.height(12.dp))
-                Text("Add manga sources", color = OnAccent, fontWeight = FontWeight.Bold, fontSize = 13.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(SpotifyGreen).clickable(onClick = onOpenSources).padding(horizontal = 16.dp, vertical = 8.dp))
-            }
-        } else items(saved.chunked(3), key = { r -> "sv_" + r.joinToString { it.key } }) { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { e -> Box(Modifier.weight(1f)) { ShelfCover(e, e.lastChapterName, fill = true) { onOpenTitle(MangaItem(e.providerId, e.url, e.title, e.cover)) } } }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ShelfCover(e: MangaLibrary.Entry, subtitle: String?, fill: Boolean = false, onClick: () -> Unit) {
-    Column((if (fill) Modifier.fillMaxWidth() else Modifier.width(108.dp)).clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(bottom = 10.dp)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(0.7f).clip(RoundedCornerShape(14.dp)).background(GlassFill)) {
-            dev.asfakul.yumeiro.ui.screens.manga.MangaCoverImage(e.providerId, e.cover, Modifier.fillMaxSize())
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(e.title, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp)
-        subtitle?.let { Text(it, color = TextTertiary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 

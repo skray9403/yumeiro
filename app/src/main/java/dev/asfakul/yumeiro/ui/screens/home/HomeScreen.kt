@@ -120,6 +120,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -304,8 +305,7 @@ fun HomeScreen(
     LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { OnlineBookmarks.ensureLoaded(context) } }
     val bookmarks by OnlineBookmarks.items.collectAsState()
     val hub by dev.asfakul.yumeiro.sources.SourceHub.state.collectAsState()
-    val mangaCount = remember(hub.generation) { dev.asfakul.yumeiro.sources.SourceHub.mangaProviders().size }
-    val setup = rememberSetupStatus()
+        val setup = rememberSetupStatus()
     val setupCardHidden by SetupGuide.cardHidden.collectAsState()
     val onboarding by SetupGuide.onboarding.collectAsState()
     remember { HomeLayout.load(context); true }
@@ -347,14 +347,13 @@ fun HomeScreen(
     }
     val played = remember(mostPlayed, videoPlays, recentVideos, adultOn, adultPrivate, adultLoaded) {
         val byId = recentVideos.associateBy { it.id }
-        val songs = mostPlayed.take(12).map { Played.Song(it) }
-        val hide = !adultOn || adultPrivate
+                val hide = !adultOn || adultPrivate
         val loaded = adultLoaded
         val videos = videoPlays.asSequence()
             .filterNot { it.kind == PlayCounts.Kind.ONLINE && hide && dev.asfakul.yumeiro.online.AdultContent.hidePlay(it.adult, it.api, it.url, loaded) }
             .mapNotNull { e -> if (e.kind == PlayCounts.Kind.DEVICE) byId[e.id]?.let { Played.Video(e, it) } else Played.Video(e) }
             .take(12).toList()
-        (songs + videos).sortedByDescending { it.count }.take(16)
+        videos.sortedByDescending { it.count }.take(16)
     }
 
     // ---- YouTube "because you watched" (only if you have YouTube history) ---------------------
@@ -379,13 +378,11 @@ fun HomeScreen(
 
     var customizing by rememberSaveable { mutableStateOf(false) }
 
-    val features = remember(stats.audioCount, stats.videoCount, huesCount, yumixSources, activeDownloads, mangaCount) {
+    val features = remember(stats.videoCount, huesCount, yumixSources, activeDownloads) {
         listOf(
             Feature("quick_card_hues", "Yumix", yumixTileLabel(huesCount, yumixSources), dev.asfakul.yumeiro.ui.components.YumixLogo.Icon, "彩", SpaceHues.Kobai, onOpenHues),
             Feature("quick_card_youtube", "YouTube", "Videos", Icons.Default.SmartDisplay, "映", SpaceHues.Shu, onOpenYouTube),
-            Feature("quick_card_ytmusic", "YT Music", "Songs", Icons.Default.Album, "歌", SpaceHues.Fuji, onOpenYouTubeMusic),
             Feature("quick_card_store", "Extensions", if (huesCount > 0) "$huesCount on" else "Get some", Icons.Default.Extension, "拡", SpaceHues.Yamabuki, onOpenHueStore),
-            Feature("quick_card_manga", "Manga", if (mangaCount > 0) "$mangaCount sources" else "Add sources", Icons.AutoMirrored.Filled.MenuBook, "読", SpaceHues.Wakatake, onOpenManga),
             Feature("quick_card_live", "Live TV", "IPTV · links", Icons.Default.LiveTv, "生", SpaceHues.Sora, onOpenLive),
             Feature("quick_card_sources", "Sources", "All sources", Icons.Default.Hub, "源", SpaceHues.Ai, onOpenSources),
             Feature("quick_card_downloads", "Downloads", if (activeDownloads > 0) "$activeDownloads active" else "Offline", Icons.Default.DownloadForOffline, "保", SpaceHues.Seiji, onOpenDownloads,
@@ -404,15 +401,12 @@ fun HomeScreen(
             if (newer) Feature("quick_card_profiles", "Profiles", "Who's watching", Icons.Default.AccountCircle, "人", SpaceHues.Kobai, onClick = { onOpenShortcut(HomeShortcut.PROFILES) }) else null,
             if (newer && stats) Feature("quick_card_stats", "Your stats", "Streaks · totals", Icons.Default.Insights, "績", SpaceHues.Wakatake, onClick = { onOpenShortcut(HomeShortcut.STATS) }) else null,
             if (newer) Feature("quick_card_upcoming", "Airing soon", "New episodes", Icons.Default.CalendarMonth, "暦", SpaceHues.Shu, onClick = { onOpenShortcut(HomeShortcut.UPCOMING) }) else null,
-            if (newer) Feature("quick_card_reading", "Reading", "Manga you read", Icons.Default.AutoStories, "頁", SpaceHues.Yamabuki, onClick = { onOpenShortcut(HomeShortcut.READING) }) else null,
-            Feature("quick_card_novels", "Novels", "Web novels", Icons.Default.AutoStories, "文", SpaceHues.Fuji, onClick = { onOpenShortcut(HomeShortcut.NOVELS) }),
             if (newer) Feature("quick_card_inbox", "Inbox", "News · messages", Icons.Default.Inbox, "便", SpaceHues.Seiji, onClick = { onOpenShortcut(HomeShortcut.INBOX) }) else null,
             Feature("quick_card_search", "Search", "All sources", Icons.Default.Search, "探", SpaceHues.Sora, onClick = { onOpenShortcut(HomeShortcut.SEARCH) }),
             Feature("quick_card_mylist", "My List", "Saved titles", Icons.Default.Bookmarks, "栞", SpaceHues.Kobai, onClick = { onOpenShortcut(HomeShortcut.MY_LIST) }),
             Feature("quick_card_history", "History", "Keep watching", Icons.Default.History, "歴", SpaceHues.Fuji, onClick = { onOpenShortcut(HomeShortcut.HISTORY) }),
             Feature("quick_card_market", "Market", "New extensions", Icons.Default.Storefront, "市", SpaceHues.Yamabuki, onClick = { onOpenShortcut(HomeShortcut.MARKET) }),
             Feature("quick_card_websites", "Websites", "Saved sites", Icons.Default.Language, "網", SpaceHues.Ai, onClick = { onOpenShortcut(HomeShortcut.WEBSITES) }),
-            Feature("quick_card_mix", "Music mix", "Songs + YT Music", Icons.Default.Shuffle, "混", SpaceHues.Shu, onClick = { onOpenShortcut(HomeShortcut.MIX) }),
             Feature("quick_card_equalizer", "Equalizer", "Sound presets", Icons.Default.Equalizer, "響", SpaceHues.Seiji, onClick = { onOpenShortcut(HomeShortcut.EQUALIZER) }),
             Feature("quick_card_health", "Source health", "What works now", Icons.Default.MonitorHeart, "診", SpaceHues.Wakatake, onClick = { onOpenShortcut(HomeShortcut.SOURCE_HEALTH) }),
             Feature("quick_card_together", "Together", "Watch in sync", Icons.Default.Groups, "共", SpaceHues.Kobai, onClick = { onOpenShortcut(HomeShortcut.TOGETHER) }),
@@ -439,7 +433,7 @@ fun HomeScreen(
     val contextLine = when {
         freshSeries == 1 -> "${episodeCards.first { it.fresh }.bookmark.name} has a new episode waiting."
         freshSeries > 1 -> "$freshSeries series you follow have new episodes."
-        !isOnline -> "You're offline. Music and videos on this phone still play."
+        !isOnline -> "You're offline. Downloaded and local videos still play."
         else -> null
     }
 
@@ -453,11 +447,65 @@ fun HomeScreen(
         LaunchedEffect(nearEnd, random.groups.size) {
             if (nearEnd && "random" !in hidden && channels.isNotEmpty() && !random.finished) random.more(channels, feed.providers)
         }
+        val homeCategories = remember { listOf("All", "Movies", "Series", "Anime", "Live TV", "YouTube", "Local") }
+        var selectedCategory by rememberSaveable { mutableStateOf("All") }
+        val heroItems = remember(channels, arrivals) {
+            (arrivals.map { it.item } + channels.flatMap { it.rows.flatMap { r -> r.items } })
+                .distinctBy { it.key }
+                .take(5)
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().testTag("home_list"),
-            contentPadding = PaddingValues(start = Gutter, end = Gutter, top = 2.dp, bottom = 170.dp),
+            contentPadding = PaddingValues(start = Gutter, end = Gutter, top = 0.dp, bottom = 170.dp),
         ) {
+            item(key = "google_tv_hero", contentType = "hero") {
+                FullBleedGoogleTvHero(
+                    resumeVideo = resumeVideo,
+                    heroItems = heroItems,
+                    onPlayOnline = onOpenOnlineTitle,
+                    onOpenSearch = onOpenSearch,
+                    gutter = Gutter,
+                )
+            }
+            item(key = "category_filter_pills", contentType = "pills") {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(homeCategories, key = { it }) { cat ->
+                        val selected = selectedCategory == cat
+                        val corner by androidx.compose.animation.core.animateDpAsState(
+                            targetValue = if (selected) 12.dp else 20.dp,
+                            animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 500f),
+                            label = "pillCorner"
+                        )
+                        androidx.compose.material3.Surface(
+                            shape = RoundedCornerShape(corner),
+                            color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.height(36.dp).testTag("home_filter_$cat"),
+                            onClick = {
+                                selectedCategory = cat
+                                when (cat) {
+                                    "Live TV" -> onOpenLive()
+                                    "YouTube" -> onOpenYouTube()
+                                    "Local" -> onNavigateToVideos()
+                                    else -> Unit
+                                }
+                            },
+                        ) {
+                            Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = cat,
+                                    color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             contextLine?.let { line -> item(key = "context", contentType = "context") { ContextLine(line) } }
 
             // ---- Setup progress (until everything is ready or the card is dismissed) -----------
@@ -991,7 +1039,7 @@ private fun FeatureTile(f: Feature, modifier: Modifier) {
 }
 
 /** Round 8: the extra Spaces shortcuts (mapped to pages / Settings categories by the host). */
-enum class HomeShortcut { TELEGRAM, PROFILES, STATS, UPCOMING, READING, NOVELS, INBOX, SEARCH, MY_LIST, HISTORY, MARKET, WEBSITES, MIX, EQUALIZER, SOURCE_HEALTH, TOGETHER, THEME, DNS, NETWORK, TRACKING, PLAYER, NAV_BAR, NOTIFICATIONS, PRIVACY, BACKUP, YOUTUBE_ACCOUNT, SETTINGS }
+enum class HomeShortcut { TELEGRAM, PROFILES, STATS, UPCOMING, INBOX, SEARCH, MY_LIST, HISTORY, MARKET, WEBSITES, EQUALIZER, SOURCE_HEALTH, TOGETHER, THEME, DNS, NETWORK, TRACKING, PLAYER, NAV_BAR, NOTIFICATIONS, PRIVACY, BACKUP, YOUTUBE_ACCOUNT, SETTINGS }
 
 @Composable
 private fun SpacesGroupLabel(kanji: String, title: String, modifier: Modifier = Modifier) {
@@ -1273,3 +1321,120 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, onSeeAll: (() ->
 /** Kept for callers/tests that referenced the old Home helpers. */
 @Composable
 fun rememberGreeting(): String = dev.asfakul.yumeiro.ui.components.greetingForNow()
+
+
+@Composable
+private fun FullBleedGoogleTvHero(
+    resumeVideo: ResumeVideo?,
+    heroItems: List<OnlineItem>,
+    onPlayOnline: (OnlineItem) -> Unit,
+    onOpenSearch: () -> Unit,
+    gutter: androidx.compose.ui.unit.Dp,
+) {
+    val bg = MaterialTheme.colorScheme.background
+    val featured = heroItems.firstOrNull()
+    val heroTitle = resumeVideo?.title ?: featured?.name ?: "Discover & Stream"
+    val heroSub = resumeVideo?.subtitle ?: featured?.let { listOfNotNull(it.type, it.quality?.takeIf { q -> q.isNotBlank() }, it.api).joinToString(" · ") } ?: "Movies, Series, Anime, Live TV & YouTube"
+    val badgeText = if (resumeVideo != null) "Continue Watching" else (featured?.api ?: "Yumeiro Spotlight")
+    // Negative horizontal margin cancels LazyColumn gutter so the Hero is 100% full-bleed edge-to-edge (0.dp radius)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .layout { measurable, constraints ->
+                val gutterPx = gutter.roundToPx()
+                val placeable = measurable.measure(
+                    constraints.copy(maxWidth = constraints.maxWidth + gutterPx * 2)
+                )
+                layout(placeable.width, placeable.height) {
+                    placeable.place(0, 0)
+                }
+            }
+            .heightIn(min = 420.dp)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .testTag("home_full_bleed_hero")
+    ) {
+        if (resumeVideo?.thumbnail != null) {
+            AsyncImage(
+                model = resumeVideo.thumbnail,
+                contentDescription = heroTitle,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else if (featured != null) {
+            PosterImage(featured.posterUrl, featured.posterHeaders, Modifier.fillMaxSize())
+        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to Color.Black.copy(alpha = 0.35f),
+                        0.45f to Color.Transparent,
+                        0.72f to bg.copy(alpha = 0.72f),
+                        1.0f to bg,
+                    )
+                )
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            androidx.compose.material3.Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+            ) {
+                Text(
+                    text = badgeText,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+            Text(
+                text = heroTitle,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontSize = 28.sp,
+                lineHeight = 32.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = heroSub,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(
+                modifier = Modifier.padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                androidx.compose.material3.Button(
+                    onClick = {
+                        when {
+                            resumeVideo != null -> resumeVideo.onClick()
+                            featured != null -> onPlayOnline(featured)
+                            else -> onOpenSearch()
+                        }
+                    },
+                    shape = CircleShape,
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("hero_primary_cta"),
+                ) {
+                    Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (resumeVideo != null) "Resume" else if (featured != null) "Watch now" else "Explore", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}

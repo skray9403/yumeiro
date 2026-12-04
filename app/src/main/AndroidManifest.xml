@@ -192,18 +192,6 @@
             </intent-filter>
         </activity>
 
-        <!-- MediaSessionService for background audio playback and system media notifications.
-             Exported so system UI / Bluetooth / Android Auto media controllers can connect. -->
-        <service
-            android:name=".service.PlaybackService"
-            android:foregroundServiceType="mediaPlayback"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="androidx.media3.session.MediaSessionService" />
-                <action android:name="android.media.browse.MediaBrowserService" />
-            </intent-filter>
-        </service>
-
         <!-- Background playback for videos (wraps the on-screen player). -->
         <service
             android:name=".service.VideoPlaybackService"

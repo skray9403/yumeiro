@@ -21,7 +21,6 @@ object PrefsWarmup {
         "mt_player_video_prefs",  // OfflineMediaRepository: favourites, hidden folders
         "mt_player_music_prefs",  // OfflineMediaRepository: favourites, playlists, history
         "mt_player_eq_prefs",     // EqualizerManager
-        "scrobble",               // Scrobbler
         "online_settings",
         "online",
         "pinned_extensions",
@@ -35,7 +34,6 @@ object PrefsWarmup {
         "mt_subtitle_style",      // SubtitleStyleSettings
         "mt_player",              // PlayerSettings
         "yu_last_played",         // LastPlayed
-        "yumeiro_listening",      // ListeningTime
         "browser_check",          // BrowserCheck cached UA
         // R16 third StrictMode pass (device run 43683520404, api36), still read on main at start:
         "yu_nav",                 // NavPrefs

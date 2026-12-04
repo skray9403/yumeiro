@@ -69,10 +69,8 @@ import dev.asfakul.yumeiro.ui.theme.Yume
 
 /** The gold "moon path" stroke: a short vertical bar marking a section or a selected row. */
 @Composable
-fun MoonPath(modifier: Modifier = Modifier, height: Dp = 18.dp, color: Color = SpotifyGreen) {
-    val p = LocalMtPalette.current
-    val brush = remember(color, p.accent2) { Brush.verticalGradient(listOf(color, p.accent2.copy(alpha = 0.55f))) }
-    Box(modifier.width(Yume.moonStroke).height(height).clip(CircleShape).background(brush))
+fun MoonPath(modifier: Modifier = Modifier, height: Dp = 18.dp, color: Color = MaterialTheme.colorScheme.primary) {
+    Box(modifier.width(Yume.moonStroke).height(height).clip(CircleShape).background(color))
 }
 
 /**
@@ -127,16 +125,8 @@ fun MoonSectionHeader(
 /** Thin gold hairline used on lifted surfaces (panels, dialogs, the dock). */
 @Composable
 fun rememberMoonHairline(): Brush {
-    val p = LocalMtPalette.current
-    return remember(p.isDark, p.accent) {
-        Brush.linearGradient(
-            listOf(
-                BrandGold.copy(alpha = if (p.isDark) 0.30f else 0.45f),
-                p.accent.copy(alpha = 0.08f),
-                Color.White.copy(alpha = if (p.isDark) 0.04f else 0.5f),
-            ),
-        )
-    }
+    val outline = MaterialTheme.colorScheme.outlineVariant
+    return remember(outline) { androidx.compose.ui.graphics.SolidColor(outline) }
 }
 
 /** A lifted ink panel: tonal fill + gold hairline. The single container style of the redesign. */

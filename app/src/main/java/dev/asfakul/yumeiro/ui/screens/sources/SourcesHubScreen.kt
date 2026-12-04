@@ -91,7 +91,7 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 fun SourcesHubScreen(onBack: () -> Unit, initialTab: Int = 0) {
-    val tabs = listOf("Aniyomi", "Mihon", "Stremio", "JavaScript", "Home servers", "Script repos")
+    val tabs = listOf("Aniyomi", "Stremio", "JavaScript", "Home servers", "Script repos")
     var tab by rememberSaveable { mutableIntStateOf(initialTab.coerceIn(0, tabs.lastIndex)) }
     val context = LocalContext.current
     LaunchedEffect(Unit) { dev.asfakul.yumeiro.sources.Bridges.start(context.applicationContext) }
@@ -101,17 +101,16 @@ fun SourcesHubScreen(onBack: () -> Unit, initialTab: Int = 0) {
         SubPageHeader(title = "Sources", onBack = onBack, subtitle = "Extensions, add-ons and home servers") {
             TextButton(onClick = { any = true }, modifier = Modifier.testTag("sources_add_any")) { Text("Add anything", color = SpotifyGreen) }
         }
-        if (any) UniversalAddDialog(onDismiss = { any = false }, onServer = { out -> AppMessages.show(context, out.message); tab = 4 })
+        if (any) UniversalAddDialog(onDismiss = { any = false }, onServer = { out -> AppMessages.show(context, out.message); tab = 3 })
         PillTabRow(tabs = tabs, selectedIndex = tab, onSelect = { tab = it }, tagPrefix = "sources_tab")
         // Round 8: tabs glide along the X axis (they used to cut to the new tab in one frame).
         dev.asfakul.yumeiro.ui.components.TabSwap(tab, { it }, Modifier.fillMaxSize(), label = "sources_tab") { t ->
             Column(Modifier.fillMaxSize()) {
                 when (t) {
                     0 -> TachiyomiTab(TachiyomiExtensions.Kind.ANIME)
-                    1 -> TachiyomiTab(TachiyomiExtensions.Kind.MANGA)
-                    2 -> StremioTab()
-                    3 -> JsTab()
-                    5 -> ScriptReposTab()
+                    1 -> StremioTab()
+                    2 -> JsTab()
+                    4 -> ScriptReposTab()
                     else -> ServersTab()
                 }
             }

@@ -172,7 +172,7 @@ fun MTTopBar(
                         .focusRequester(inputFocus)
                         .testTag("topbar_search_input"),
                     placeholder = {
-                        Text("Search songs, videos, artists", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                        Text("Search movies, shows, anime, live TV", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
                     },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search", tint = SpotifyGreen) },
                     trailingIcon = {
@@ -222,7 +222,7 @@ fun MTTopBar(
             if (searchQuery.isNotBlank() && searchQuery == committed && suggestions.isEmpty()) {
                 Text(
                     if (onSearchOnline != null) "Nothing on this device matches \"${searchQuery.trim()}\"."
-                    else "Nothing on this device matches \"${searchQuery.trim()}\". This box searches your songs and videos; to search online, open Videos or Music and pick YouTube or Yumix.",
+                    else "Nothing on this device matches \"${searchQuery.trim()}\". This box searches your movies, shows, and local videos; to search online, open Videos or Music and pick YouTube or Yumix.",
                     style = MaterialTheme.typography.bodySmall, color = TextSecondary,
                     modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp).testTag("topbar_search_empty"),
                 )
@@ -320,7 +320,7 @@ fun MTTopBar(
 }
 
 
-/** Compact offline marker for headers ("オフライン · Offline"); local music and videos keep working. */
+/** Compact offline marker for headers ("オフライン · Offline"); local videos and downloads keep working. */
 @Composable
 fun OfflineTag(modifier: Modifier = Modifier) {
     val p = dev.asfakul.yumeiro.ui.theme.LocalMtPalette.current

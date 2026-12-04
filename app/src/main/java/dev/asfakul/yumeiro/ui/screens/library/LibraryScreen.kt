@@ -133,7 +133,7 @@ fun LibraryScreen(
 
     val trackMap = remember(allTracks) { allTracks.associateBy { it.id } }
     val selectedPlaylist = playlists.firstOrNull { it.id == selectedPlaylistId }
-    val listenedMs by dev.asfakul.yumeiro.player.ListeningTime.total.collectAsState()
+    val listenedMs = 0L
 
     // Dialog: Create Playlist
     if (showCreateDialog) {

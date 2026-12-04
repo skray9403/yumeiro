@@ -153,21 +153,6 @@ fun YouTubeVideoScreen(onPlay: (YtItem) -> Unit, modifier: Modifier = Modifier) 
 }
 
 /** Music → YouTube Music: songs planned from what you play, your topics and today's mix. */
-@Composable
-fun YouTubeMusicScreen(onPlay: (YtItem, List<YtItem>) -> Unit, modifier: Modifier = Modifier) {
-    var basic by rememberSaveable { mutableStateOf(false) }
-    if (!basic) {
-        YtMusicBrowse(onPlay = onPlay, onBasic = { basic = true }, modifier = modifier.testTag("youtube_music_home"))
-        return
-    }
-    YtBrowse(
-        music = true,
-        searchFilter = YouTube.Filter.SONGS,
-        placeholder = "Songs, artists, anime OSTs…",
-        onPlay = onPlay,
-        modifier = modifier.testTag("youtube_music_home"),
-    )
-}
 
 
 private const val FOR_YOU = "for_you"

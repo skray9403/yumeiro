@@ -215,6 +215,5 @@ object JsSources {
         val taken = HashSet<String>()
         SourceHub.publishVideo("js", SourceHub.Ecosystem.JAVASCRIPT, list.filter { it.itemType == 1 }
             .map { JsVideoProvider(it, SourceHub.uniqueName(it.name, it.lang, taken).also(taken::add)) })
-        SourceHub.publishManga("js", list.filter { it.itemType == 0 }.map { JsMangaProvider(it) })
     }
 }
