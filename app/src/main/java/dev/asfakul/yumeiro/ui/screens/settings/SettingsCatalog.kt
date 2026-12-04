@@ -27,10 +27,17 @@ object SettingsCatalog {
     ) {
         APPEARANCE(
             Group.APPEARANCE,
-            "Look & feel",
-            "System, Light, or Dark theme with Material You",
+            "Display & theme",
+            "System, Light, or Dark theme with pastel top wash",
             listOf("theme", "dark", "light", "system", "material you", "dynamic", "color", "colour", "appearance"),
             settings = listOf("Theme", "System", "Light", "Dark", "Material You"),
+        ),
+        MOTION(
+            Group.APPEARANCE,
+            "Motion & transitions",
+            "Choose M3E Spring, Fluid Glide, or Pixel Snappy animations",
+            listOf("motion", "animation", "spring", "fluid", "snappy", "transition", "speed", "feel"),
+            settings = listOf("M3E Spring", "Fluid Glide", "Pixel Snappy"),
         ),
         PROFILES(
             Group.APPEARANCE,
@@ -70,10 +77,10 @@ object SettingsCatalog {
         ),
         DOWNLOADS(
             Group.PLAYBACK,
-            "Downloads",
-            "Audio quality for downloads only and offline preferences",
-            listOf("download", "audio", "quality", "flac", "lossless", "bitrate", "offline", "storage", "wifi", "mobile"),
-            settings = listOf("Download audio quality", "Wi-Fi", "Mobile data"),
+            "Video downloader (ADM / 1DM)",
+            "External ADM, 1DM, 1DM+ hook & 500ms fast-start buffer",
+            listOf("download", "adm", "1dm", "fdm", "video", "fast", "buffer", "external"),
+            settings = listOf("ADM", "1DM", "1DM+", "Fast-start playback"),
         ),
         LIBRARY(
             Group.PLAYBACK,
@@ -85,10 +92,17 @@ object SettingsCatalog {
 
         SOURCES(
             Group.SOURCES,
-            "Sources",
-            "Home servers (Jellyfin, Emby, Plex, DLNA, SMB, WebDAV), Stremio, Aniyomi, Mihon, and script repos",
-            listOf("sources", "extensions", "repo", "addon", "jellyfin", "plex", "emby", "dlna", "smb", "webdav", "stremio", "aniyomi", "mihon", "mangayomi"),
+            "Sources & extensions",
+            "CloudStream .cs3, Stremio, Aniyomi & home servers",
+            listOf("sources", "extensions", "repo", "addon", "cloudstream", "cs3", "jellyfin", "plex", "stremio", "aniyomi"),
             route = "sources",
+        ),
+        LIVE_TV(
+            Group.SOURCES,
+            "Live TV & IPTV",
+            "Direct M3U8 channels & playlists (moved out of bottom bar)",
+            listOf("live", "tv", "iptv", "m3u", "m3u8", "channels", "playlist"),
+            route = "live_tv",
         ),
 
         NOTIFICATIONS(
@@ -155,7 +169,7 @@ object SettingsCatalog {
 
     fun byGroup(): List<Pair<Group, List<Category>>> =
         Group.entries.mapNotNull { g ->
-            val items = Category.entries.filter { it.group == g && it != Category.GUIDE }
+            val items = Category.entries.filter { it.group == g && it != Category.GUIDE && it != Category.LIBRARY }
             if (items.isEmpty()) null else g to items
         }
 

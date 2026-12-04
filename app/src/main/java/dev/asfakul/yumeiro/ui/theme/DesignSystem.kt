@@ -114,3 +114,31 @@ fun GlassCircle(modifier: Modifier = Modifier, content: @Composable BoxScope.() 
 
 val ChipSelectedColor: Color @Composable @ReadOnlyComposable get() = LocalMtPalette.current.chipSelected
 val OnChipSelectedColor: Color @Composable @ReadOnlyComposable get() = LocalMtPalette.current.onChipSelected
+
+
+/**
+ * Soft lavender-to-mint top ambient gradient wash (or plum-to-teal mist in Dark Mode) drawn behind
+ * transparent edge-to-edge system bars across Home, Library, Settings, and Search.
+ */
+fun Modifier.pastelTopWash(isDark: Boolean): Modifier = drawWithCache {
+    val base = if (isDark) Color(0xFF101218) else Color(0xFFF3F3EE)
+    val leftGlow = if (isDark) Color(0x3DC084FC) else Color(0x78EBB2FA)
+    val rightGlow = if (isDark) Color(0x332DD4BF) else Color(0x7291F2E0)
+    val w = size.width.coerceAtLeast(1f)
+    val h = size.height.coerceAtLeast(1f)
+    val leftBrush = Brush.radialGradient(
+        colors = listOf(leftGlow, Color.Transparent),
+        center = Offset(w * 0.14f, 0f),
+        radius = (w * 0.85f).coerceAtLeast(1f),
+    )
+    val rightBrush = Brush.radialGradient(
+        colors = listOf(rightGlow, Color.Transparent),
+        center = Offset(w * 0.90f, h * 0.02f),
+        radius = (w * 0.80f).coerceAtLeast(1f),
+    )
+    onDrawBehind {
+        drawRect(base)
+        drawRect(leftBrush)
+        drawRect(rightBrush)
+    }
+}

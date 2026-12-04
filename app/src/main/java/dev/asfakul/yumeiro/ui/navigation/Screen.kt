@@ -6,12 +6,12 @@
 package dev.asfakul.yumeiro.ui.navigation
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.LiveTv
-import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.LiveTv
-import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
 
 sealed class Screen(val route: String) {
@@ -20,6 +20,7 @@ sealed class Screen(val route: String) {
     data object Stream : Screen("stream")
     data object Library : Screen("library")
     data object Settings : Screen("settings")
+    data object Search : Screen("search")
     data object PlaylistDetail : Screen("stream/playlist/{slug}") {
         const val ARG = "slug"
         fun route(slug: String): String = "stream/playlist/" + android.net.Uri.encode(slug)
@@ -45,7 +46,7 @@ data class BottomNavItem(
     val testTag: String,
 )
 
-/** Strictly 3 root navigation items (Google TV–inspired): Home, Live TV, Library. */
+/** Strictly 3 root navigation items: Home, Library, Settings (Live TV lives inside Settings). */
 val bottomNavItems = listOf(
     BottomNavItem(
         route = Screen.Home.route,
@@ -55,17 +56,17 @@ val bottomNavItems = listOf(
         testTag = "nav_tab_home",
     ),
     BottomNavItem(
-        route = Screen.Stream.route,
-        label = "Live TV",
-        selectedIcon = Icons.Filled.LiveTv,
-        unselectedIcon = Icons.Outlined.LiveTv,
-        testTag = "nav_tab_stream",
-    ),
-    BottomNavItem(
         route = Screen.Library.route,
         label = "Library",
-        selectedIcon = Icons.Filled.VideoLibrary,
-        unselectedIcon = Icons.Outlined.VideoLibrary,
+        selectedIcon = Icons.Filled.Bookmarks,
+        unselectedIcon = Icons.Outlined.Bookmarks,
         testTag = "nav_tab_library",
+    ),
+    BottomNavItem(
+        route = Screen.Settings.route,
+        label = "Settings",
+        selectedIcon = Icons.Filled.Settings,
+        unselectedIcon = Icons.Outlined.Settings,
+        testTag = "nav_tab_settings",
     ),
 )

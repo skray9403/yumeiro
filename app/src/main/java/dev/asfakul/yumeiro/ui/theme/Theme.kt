@@ -225,18 +225,50 @@ fun AppThemeLayer(content: @Composable () -> Unit) {
  * Material 3 Expressive spring physics tokens (spatial + effects) for app transitions.
  */
 object YumeiroMotion {
-    fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> =
-        spring(dampingRatio = 0.6f, stiffness = 800f)
+    private val current: MotionPreset get() = ThemeSettings.motion.value
 
-    fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> =
-        spring(dampingRatio = 0.8f, stiffness = 380f)
+    fun <T> fastSpatialSpec(preset: MotionPreset = current): FiniteAnimationSpec<T> = when (preset) {
+        MotionPreset.M3E_SPRING -> spring(dampingRatio = 0.62f, stiffness = 680f)
+        MotionPreset.FLUID_GLIDE -> androidx.compose.animation.core.tween(
+            durationMillis = 280,
+            easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.92f, 0.25f, 1f),
+        )
+        MotionPreset.PIXEL_SNAPPY -> spring(dampingRatio = 0.84f, stiffness = 1050f)
+    }
 
-    fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> =
-        spring(dampingRatio = 0.8f, stiffness = 200f)
+    fun <T> defaultSpatialSpec(preset: MotionPreset = current): FiniteAnimationSpec<T> = when (preset) {
+        MotionPreset.M3E_SPRING -> spring(dampingRatio = 0.72f, stiffness = 420f)
+        MotionPreset.FLUID_GLIDE -> androidx.compose.animation.core.tween(
+            durationMillis = 360,
+            easing = androidx.compose.animation.core.CubicBezierEasing(0.16f, 1f, 0.3f, 1f),
+        )
+        MotionPreset.PIXEL_SNAPPY -> spring(dampingRatio = 0.88f, stiffness = 720f)
+    }
 
-    fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> =
-        spring(dampingRatio = 1.0f, stiffness = 3800f)
+    fun <T> slowSpatialSpec(preset: MotionPreset = current): FiniteAnimationSpec<T> = when (preset) {
+        MotionPreset.M3E_SPRING -> spring(dampingRatio = 0.76f, stiffness = 220f)
+        MotionPreset.FLUID_GLIDE -> androidx.compose.animation.core.tween(
+            durationMillis = 440,
+            easing = androidx.compose.animation.core.CubicBezierEasing(0.16f, 1f, 0.3f, 1f),
+        )
+        MotionPreset.PIXEL_SNAPPY -> spring(dampingRatio = 0.9f, stiffness = 480f)
+    }
 
-    fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> =
-        spring(dampingRatio = 1.0f, stiffness = 1600f)
+    fun <T> fastEffectsSpec(preset: MotionPreset = current): FiniteAnimationSpec<T> = when (preset) {
+        MotionPreset.M3E_SPRING -> spring(dampingRatio = 1.0f, stiffness = 3400f)
+        MotionPreset.FLUID_GLIDE -> androidx.compose.animation.core.tween(durationMillis = 220)
+        MotionPreset.PIXEL_SNAPPY -> androidx.compose.animation.core.tween(durationMillis = 140)
+    }
+
+    fun <T> defaultEffectsSpec(preset: MotionPreset = current): FiniteAnimationSpec<T> = when (preset) {
+        MotionPreset.M3E_SPRING -> spring(dampingRatio = 1.0f, stiffness = 1600f)
+        MotionPreset.FLUID_GLIDE -> androidx.compose.animation.core.tween(durationMillis = 300)
+        MotionPreset.PIXEL_SNAPPY -> androidx.compose.animation.core.tween(durationMillis = 190)
+    }
+
+    fun staggerDelayMs(preset: MotionPreset = current): Long = when (preset) {
+        MotionPreset.M3E_SPRING -> 42L
+        MotionPreset.FLUID_GLIDE -> 52L
+        MotionPreset.PIXEL_SNAPPY -> 22L
+    }
 }

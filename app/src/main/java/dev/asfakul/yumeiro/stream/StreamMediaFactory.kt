@@ -138,10 +138,10 @@ object StreamMediaFactory {
             builder.setLoadControl(StarvationSafeLoadControl(
                 DefaultLoadControl.Builder()
                     .setBufferDurationsMs(
-                        /* minBufferMs = */ 20_000,
+                        /* minBufferMs = */ if (dev.asfakul.yumeiro.online.download.DownloaderPrefs.fastStart.value) 15_000 else 20_000,
                         /* maxBufferMs = */ dev.asfakul.yumeiro.Edition.maxBufferMs,
-                        /* bufferForPlaybackMs = */ 1_500,
-                        /* bufferForPlaybackAfterRebufferMs = */ 3_000,
+                        /* bufferForPlaybackMs = */ if (dev.asfakul.yumeiro.online.download.DownloaderPrefs.fastStart.value) 500 else 1_500,
+                        /* bufferForPlaybackAfterRebufferMs = */ if (dev.asfakul.yumeiro.online.download.DownloaderPrefs.fastStart.value) 1_500 else 3_000,
                     )
                     .setTargetBufferBytes(bufferBudgetBytes(memoryClass))
                     .setPrioritizeTimeOverSizeThresholds(false)

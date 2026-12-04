@@ -16,6 +16,21 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.graphics.graphicsLayer
 import dev.asfakul.yumeiro.ui.theme.YumeiroMotion
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Animation
+import androidx.compose.material.icons.outlined.LiveTv
+import dev.asfakul.yumeiro.online.download.DownloaderPrefs
+import dev.asfakul.yumeiro.online.download.ExternalDownloader
+import dev.asfakul.yumeiro.ui.theme.LocalMtPalette
+import dev.asfakul.yumeiro.ui.theme.MotionPreset
+import dev.asfakul.yumeiro.ui.theme.ThemeSettings
+import dev.asfakul.yumeiro.ui.theme.pastelTopWash
 import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -109,6 +124,7 @@ fun SettingsScreen(
     onClearWatchHistory: () -> Unit = {},
     onClearListeningHistory: () -> Unit = {},
     onOpenPage: (String) -> Unit = {},
+    showBack: Boolean = true,
 ) {
     var openName by rememberSaveable { mutableStateOf<String?>(null) }
     var subBackProgress by remember { mutableFloatStateOf(0f) }
@@ -155,6 +171,7 @@ fun SettingsScreen(
         if (category == null) {
             SettingsHome(
                 modifier = modifier,
+                showBack = showBack,
                 onBackClick = onBackClick,
                 onOpenCategory = { cat ->
                     val r = cat.route
@@ -215,6 +232,7 @@ private fun rememberStatuses(): Map<Category, Status> {
 
 private fun iconFor(c: Category): ImageVector = when (c) {
     Category.APPEARANCE -> Icons.Outlined.Palette
+    Category.MOTION -> Icons.Outlined.Animation
     Category.PROFILES -> Icons.Outlined.People
     Category.STATS -> Icons.Outlined.Insights
     Category.PLAYER -> Icons.Outlined.PlayCircleOutline
@@ -223,6 +241,7 @@ private fun iconFor(c: Category): ImageVector = when (c) {
     Category.DOWNLOADS -> Icons.Outlined.Download
     Category.LIBRARY -> Icons.Outlined.Folder
     Category.SOURCES -> Icons.Outlined.Dns
+    Category.LIVE_TV -> Icons.Outlined.LiveTv
     Category.NOTIFICATIONS -> Icons.Outlined.Notifications
     Category.BACKGROUND -> Icons.Outlined.BatteryChargingFull
     Category.NETWORK -> Icons.Outlined.Wifi
@@ -234,123 +253,212 @@ private fun iconFor(c: Category): ImageVector = when (c) {
     Category.GUIDE -> Icons.AutoMirrored.Outlined.MenuBook
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+private data class BadgeColors(val lightBg: Color, val lightFg: Color, val darkBg: Color, val darkFg: Color)
+
+private fun badgeColorsFor(c: Category): BadgeColors = when (c) {
+    Category.PROFILES -> BadgeColors(Color(0xFFFCE7B2), Color(0xFF6B4500), Color(0x38FBBF24), Color(0xFFFCD34D))
+    Category.STATS -> BadgeColors(Color(0xFFE6E8EC), Color(0xFF3C4043), Color(0x3894A3B8), Color(0xFFCBD5E1))
+    Category.SOURCES -> BadgeColors(Color(0xFFC9EEFC), Color(0xFF004F6B), Color(0x3838BDF8), Color(0xFF7DD3FC))
+    Category.LIVE_TV -> BadgeColors(Color(0xFFC6E9FB), Color(0xFF004C73), Color(0x380EA5E9), Color(0xFF38BDF8))
+    Category.DOWNLOADS -> BadgeColors(Color(0xFFDBE5FF), Color(0xFF1B408C), Color(0x3D6366F1), Color(0xFFA5B4FC))
+    Category.PLAYER -> BadgeColors(Color(0xFFFBD7EC), Color(0xFF7C124E), Color(0x38F472B6), Color(0xFFF9A8D4))
+    Category.VIDEO_QUALITY -> BadgeColors(Color(0xFFFBD6E8), Color(0xFF7D1649), Color(0x38EC4899), Color(0xFFF472B6))
+    Category.SUBTITLES -> BadgeColors(Color(0xFFF8D5E9), Color(0xFF751549), Color(0x38D946EF), Color(0xFFE879F9))
+    Category.APPEARANCE -> BadgeColors(Color(0xFFFDE1C4), Color(0xFF7A3E00), Color(0x38FB923C), Color(0xFFFDBA74))
+    Category.MOTION -> BadgeColors(Color(0xFFFCE0C5), Color(0xFF7C3900), Color(0x38F59E0B), Color(0xFFFCD34D))
+    Category.NOTIFICATIONS -> BadgeColors(Color(0xFFFBD7EC), Color(0xFF7C124E), Color(0x38F472B6), Color(0xFFF9A8D4))
+    Category.NETWORK -> BadgeColors(Color(0xFFC9EEFC), Color(0xFF004F6B), Color(0x3838BDF8), Color(0xFF7DD3FC))
+    else -> BadgeColors(Color(0xFFEAECEF), Color(0xFF374151), Color(0x3394A3B8), Color(0xFFCBD5E1))
+}
+
+@Composable
+private fun GoogleSettingsRow(
+    category: Category,
+    status: Status?,
+    shape: androidx.compose.ui.graphics.Shape,
+    onClick: () -> Unit,
+) {
+    val palette = LocalMtPalette.current
+    val motion by ThemeSettings.motion.collectAsState()
+    val colors = badgeColorsFor(category)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.975f else 1f,
+        animationSpec = YumeiroMotion.fastSpatialSpec(motion),
+        label = "gsetPress",
+    )
+    val rowBg = if (palette.isDark) Color(0xEB1B1E27) else Color(0xF5FFFFFF)
+    val borderColor = if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
+
+    Surface(
+        shape = shape,
+        color = rowBg,
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+            .border(1.dp, borderColor, shape)
+            .clip(shape)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .testTag("settings_cat_${category.name.lowercase()}"),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(if (palette.isDark) colors.darkBg else colors.lightBg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = iconFor(category),
+                    contentDescription = null,
+                    tint = if (palette.isDark) colors.darkFg else colors.lightFg,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = category.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = status?.text?.let { "$it · ${category.summary}" } ?: category.summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun SettingsHome(
     modifier: Modifier,
+    showBack: Boolean,
     onBackClick: () -> Unit,
     onOpenCategory: (Category) -> Unit,
 ) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val context = LocalContext.current
+    val palette = LocalMtPalette.current
     var query by rememberSaveable { mutableStateOf("") }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
     val statuses = rememberStatuses()
     val results = remember(query) { SettingsCatalog.search(query) }
+    val activeMotion by ThemeSettings.motion.collectAsState()
+    val activeDl by DownloaderPrefs.selectedPkg.collectAsState()
 
-    Scaffold(
-        modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection).testTag("settings_screen_root"),
-        containerColor = MaterialTheme.colorScheme.surface,
-        topBar = {
-            LargeTopAppBar(
-                title = { Text("Settings", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick, modifier = Modifier.testTag("settings_back")) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+    LaunchedEffect(Unit) { DownloaderPrefs.init(context.applicationContext) }
+
+    val pillBg = if (palette.isDark) Color.White.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.80f)
+    val pillBorder = if (palette.isDark) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.06f)
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .pastelTopWash(palette.isDark)
+            .statusBarsPadding()
+            .testTag("settings_screen_root"),
+        contentPadding = PaddingValues(start = 15.dp, end = 15.dp, top = 12.dp, bottom = 112.dp),
+        verticalArrangement = Arrangement.spacedBy(2.5.dp),
+    ) {
+        item(key = "gset_header") {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (showBack) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(pillBg)
+                                .border(1.dp, pillBorder, CircleShape)
+                                .clickable(onClick = onBackClick)
+                                .testTag("settings_back"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(20.dp))
+                        }
                     }
-                },
-                scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.largeTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                ),
-            )
-        },
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            item(key = "search") {
+                    Column {
+                        Text("Settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                        Text(
+                            "Profile, sources, Live TV & ${activeMotion.label}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(pillBg)
+                        .border(1.dp, pillBorder, CircleShape)
+                        .clickable { searchOpen = !searchOpen; if (!searchOpen) query = "" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(if (searchOpen) Icons.Default.Close else Icons.Default.Search, contentDescription = "Search settings", modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+
+        if (searchOpen) {
+            item(key = "search_bar") {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
                     placeholder = { Text("Search settings") },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear search")
-                            }
-                        }
-                    },
                     singleLine = true,
                     shape = CircleShape,
                     colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        unfocusedBorderColor = Color.Transparent,
+                        unfocusedContainerColor = pillBg,
+                        focusedContainerColor = pillBg,
+                        unfocusedBorderColor = pillBorder,
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
                     ),
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("settings_search"),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("settings_search"),
                 )
             }
+        }
 
-            if (query.isNotBlank()) {
-                if (results.isEmpty()) {
-                    item(key = "empty_search") {
-                        Surface(
-                            shape = RoundedCornerShape(24.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                text = "No settings match '$query'",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(20.dp),
-                            )
-                        }
+        if (query.isNotBlank()) {
+            itemsIndexed(results, key = { _, c -> "sr_${c.name}" }) { index, c ->
+                GoogleSettingsRow(
+                    category = c,
+                    status = statuses[c],
+                    shape = expressiveGroupShape(index, results.size),
+                    onClick = { onOpenCategory(c) },
+                )
+            }
+        } else {
+            SettingsCatalog.byGroup().forEach { (group, cats) ->
+                item(key = "sp_top_${group.name}") { Spacer(Modifier.height(10.dp)) }
+                itemsIndexed(cats, key = { _, c -> "cat_${c.name}" }) { index, c ->
+                    val dynamicStatus = when (c) {
+                        Category.MOTION -> Status(activeMotion.label, true)
+                        Category.DOWNLOADS -> Status(ExternalDownloader.label(activeDl), true)
+                        else -> statuses[c]
                     }
-                } else {
-                    itemsIndexed(results, key = { _, c -> "sr_${c.name}" }) { index, c ->
-                        val st = statuses[c]
-                        CategoryRow(
-                            icon = iconFor(c),
-                            tint = Color.Unspecified,
-                            title = c.title,
-                            summary = c.summary,
-                            status = st?.text,
-                            statusOk = st?.ok,
-                            tag = "settings_cat_${c.name.lowercase()}",
-                            shape = expressiveGroupShape(index, results.size),
-                            onClick = { onOpenCategory(c) },
-                        )
-                    }
-                }
-            } else {
-                SettingsCatalog.byGroup().forEach { (group, cats) ->
-                    item(key = "grp_${group.name}") {
-                        GroupLabel(group.label)
-                    }
-                    itemsIndexed(cats, key = { _, c -> "cat_${c.name}" }) { index, c ->
-                        val st = statuses[c]
-                        CategoryRow(
-                            icon = iconFor(c),
-                            tint = Color.Unspecified,
-                            title = c.title,
-                            summary = c.summary,
-                            status = st?.text,
-                            statusOk = st?.ok,
-                            tag = "settings_cat_${c.name.lowercase()}",
-                            shape = expressiveGroupShape(index, cats.size),
-                            onClick = { onOpenCategory(c) },
-                        )
-                    }
-                    item(key = "sp_${group.name}") { Spacer(Modifier.height(6.dp)) }
+                    GoogleSettingsRow(
+                        category = c,
+                        status = dynamicStatus,
+                        shape = expressiveGroupShape(index, cats.size),
+                        onClick = { onOpenCategory(c) },
+                    )
                 }
             }
-
-            item(key = "bottom_space") { Spacer(Modifier.height(24.dp)) }
         }
     }
 }
@@ -409,12 +517,108 @@ private fun SettingsCategoryPage(
                     GroupLabel("Captions")
                     SubtitleDisplayCard()
                 }
-                Category.DOWNLOADS -> {
-                    item("dl_audio") {
-                        GroupLabel("Download audio quality")
-                        DownloadAudioQualityCard()
+                Category.MOTION -> {
+                    item("motion_presets") {
+                        val activeMotion by ThemeSettings.motion.collectAsState()
+                        SettingsCard {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Animation & transition preset", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "Applies live across the expanding dock, screen transitions, cards, and settings rows.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                MotionPreset.entries.forEach { preset ->
+                                    val selected = activeMotion == preset
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent)
+                                            .clickable { ThemeSettings.setMotion(context.applicationContext, preset) }
+                                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        RadioButton(selected = selected, onClick = { ThemeSettings.setMotion(context.applicationContext, preset) })
+                                        Column(Modifier.weight(1f)) {
+                                            Text(preset.label, fontWeight = FontWeight.Bold)
+                                            Text(preset.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
+                Category.DOWNLOADS -> {
+                    item("video_downloader") {
+                        val appCtx = context.applicationContext
+                        val activePkg by DownloaderPrefs.selectedPkg.collectAsState()
+                        val fastStart by DownloaderPrefs.fastStart.collectAsState()
+                        LaunchedEffect(Unit) { DownloaderPrefs.init(appCtx) }
+                        val installedApps = remember(appCtx) { ExternalDownloader.installed(appCtx) }
+                        val options = remember(installedApps) {
+                            buildList {
+                                add(ExternalDownloader.CHOOSER to "Ask each time (Android chooser)")
+                                installedApps.forEach { add(it.pkg to "${it.label} (Installed)") }
+                                ExternalDownloader.KNOWN.filter { k -> installedApps.none { it.pkg == k.pkg } }.forEach {
+                                    add(it.pkg to it.label)
+                                }
+                                add(ExternalDownloader.IN_APP to "Yumeiro built-in")
+                            }
+                        }
+                        SettingsCard {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("External video downloader", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "Send stream URLs with Referer, User-Agent, and Cookies straight to ADM or 1DM.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                options.forEach { (pkg, label) ->
+                                    val chosen = activePkg == pkg
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .clickable { DownloaderPrefs.setDownloader(appCtx, pkg) }
+                                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        RadioButton(selected = chosen, onClick = { DownloaderPrefs.setDownloader(appCtx, pkg) })
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(label, fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    item("fast_start_buffer") {
+                        val appCtx = context.applicationContext
+                        val fastStart by DownloaderPrefs.fastStart.collectAsState()
+                        SettingsCard {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                                    Text("Fast-start playback (500ms buffer)", fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "Starts streams 3x faster instead of waiting 1500ms before first frame.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Switch(checked = fastStart, onCheckedChange = { DownloaderPrefs.setFastStart(appCtx, it) })
+                            }
+                        }
+                    }
+                }
+                Category.LIVE_TV -> Unit
                 Category.LIBRARY -> item("library") {
                     SettingsCard {
                         SettingsActionRow(

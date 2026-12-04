@@ -17,6 +17,14 @@ enum class ThemeMode(val label: String, val description: String) {
     DARK("Dark", "Always use dark theme"),
 }
 
+
+/** User-selectable animation & transition style across Yumeiro. */
+enum class MotionPreset(val label: String, val description: String) {
+    M3E_SPRING("M3E Spring", "Bouncy expressive springs & elastic pill expansion"),
+    FLUID_GLIDE("Fluid Glide", "Smooth Google TV shared-axis slide & fade-through"),
+    PIXEL_SNAPPY("Pixel Snappy", "High-stiffness micro-spring & rapid cascade"),
+}
+
 /** Persisted appearance settings: ThemeMode + Material You dynamic color. */
 object ThemeSettings {
     private const val PREFS = "mt_appearance"
@@ -25,6 +33,7 @@ object ThemeSettings {
     private const val KEY_AMBIENT = "ambient_artwork"
     private const val KEY_KANA = "kana_accents"
     private const val KEY_ACCENT = "accent_tone"
+    private const val KEY_MOTION = "motion_preset"
 
     private val _mode = MutableStateFlow(ThemeMode.SYSTEM)
     val mode: StateFlow<ThemeMode> = _mode.asStateFlow()
@@ -36,6 +45,8 @@ object ThemeSettings {
     val kana: StateFlow<Boolean> = _kana.asStateFlow()
     private val _accent = MutableStateFlow(AccentTone.GOLD)
     val accent: StateFlow<AccentTone> = _accent.asStateFlow()
+    private val _motion = MutableStateFlow(MotionPreset.M3E_SPRING)
+    val motion: StateFlow<MotionPreset> = _motion.asStateFlow()
     @Volatile private var loaded = false
 
     fun init(context: Context) {
@@ -46,6 +57,7 @@ object ThemeSettings {
         _ambient.value = false
         _kana.value = false
         _accent.value = AccentTone.from(p.getString(KEY_ACCENT, null))
+        _motion.value = motionFrom(p.getString(KEY_MOTION, null))
         loaded = true
     }
 
@@ -76,5 +88,16 @@ object ThemeSettings {
 
     fun setAmbient(context: Context, enabled: Boolean) {
         _ambient.value = false
+    }
+
+    fun motionFrom(saved: String?): MotionPreset = when (saved) {
+        "FLUID_GLIDE" -> MotionPreset.FLUID_GLIDE
+        "PIXEL_SNAPPY" -> MotionPreset.PIXEL_SNAPPY
+        else -> MotionPreset.M3E_SPRING
+    }
+
+    fun setMotion(context: Context, preset: MotionPreset) {
+        _motion.value = preset
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_MOTION, preset.name).apply()
     }
 }

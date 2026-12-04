@@ -196,8 +196,8 @@ fun PlaybackSpeedDialog(
                 Text("Close")
             }
         },
-        containerColor = DarkSurface,
-        tonalElevation = 6.dp
+        containerColor = Color(0xFF151821),
+        tonalElevation = 0.dp
     )
 }
 
@@ -293,8 +293,8 @@ fun AspectRatioDialog(
                 Text("Close")
             }
         },
-        containerColor = DarkSurface,
-        tonalElevation = 6.dp
+        containerColor = Color(0xFF151821),
+        tonalElevation = 0.dp
     )
 }
 
@@ -727,8 +727,8 @@ fun SubtitleOptionsDialog(
                 Text("Done")
             }
         },
-        containerColor = DarkSurface,
-        tonalElevation = 6.dp
+        containerColor = Color(0xFF151821),
+        tonalElevation = 0.dp
     )
 }
 
@@ -815,8 +815,8 @@ fun VideoInfoDialog(
                 Text("Close")
             }
         },
-        containerColor = DarkSurface,
-        tonalElevation = 6.dp
+        containerColor = Color(0xFF151821),
+        tonalElevation = 0.dp
     )
 }
 
