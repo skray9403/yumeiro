@@ -69,6 +69,8 @@ class MTApplication : Application(), ImageLoaderFactory {
         // thread before the first frame. None of it is needed to draw the first screen.
         Thread({
             val app = this
+            runCatching { dev.asfakul.yumeiro.online.OnlineSettings.init(app) }
+            runCatching { dev.asfakul.yumeiro.sources.Bridges.start(app) }
             runCatching { dev.asfakul.yumeiro.text.RegexWarmup.run() }
             // Feed (new playlists / news) and occasional suggestions (each switchable in Settings).
             runCatching { dev.asfakul.yumeiro.notify.DiscoveryWorker.schedule(app) }

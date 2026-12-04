@@ -10,26 +10,26 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/**
- * Base Material 3 Expressive theme modes (zero AMOLED, zero custom Tsuki/Afterglow palettes).
- */
+/** Strictly Material 3 Expressive theme modes: System, Light, Dark. */
 enum class ThemeMode(val label: String, val description: String) {
-    SYSTEM("System", "Follows device light and dark theme with Material 3 Dynamic Color"),
-    LIGHT("Light", "Material 3 Expressive Light"),
-    DARK("Dark", "Material 3 Expressive Dark"),
-    DYNAMIC("Dynamic Color", "Wallpaper-driven Material 3 Expressive colors (Android 12+)"),
+    SYSTEM("System", "Match device light or dark theme"),
+    LIGHT("Light", "Always use light theme"),
+    DARK("Dark", "Always use dark theme"),
 }
 
-/** Persisted appearance settings. */
+/** Persisted appearance settings: ThemeMode + Material You dynamic color. */
 object ThemeSettings {
     private const val PREFS = "mt_appearance"
     private const val KEY_MODE = "theme_mode"
+    private const val KEY_DYNAMIC = "dynamic_color"
     private const val KEY_AMBIENT = "ambient_artwork"
     private const val KEY_KANA = "kana_accents"
     private const val KEY_ACCENT = "accent_tone"
 
     private val _mode = MutableStateFlow(ThemeMode.SYSTEM)
     val mode: StateFlow<ThemeMode> = _mode.asStateFlow()
+    private val _dynamicColor = MutableStateFlow(true)
+    val dynamicColor: StateFlow<Boolean> = _dynamicColor.asStateFlow()
     private val _ambient = MutableStateFlow(false)
     val ambient: StateFlow<Boolean> = _ambient.asStateFlow()
     private val _kana = MutableStateFlow(false)
@@ -42,21 +42,27 @@ object ThemeSettings {
         if (loaded) return
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         _mode.value = modeFrom(p.getString(KEY_MODE, null))
-        _ambient.value = p.getBoolean(KEY_AMBIENT, false)
-        _kana.value = p.getBoolean(KEY_KANA, false)
+        _dynamicColor.value = p.getBoolean(KEY_DYNAMIC, true)
+        _ambient.value = false
+        _kana.value = false
         _accent.value = AccentTone.from(p.getString(KEY_ACCENT, null))
         loaded = true
     }
 
     fun modeFrom(saved: String?): ThemeMode = when (saved) {
-        null -> ThemeMode.SYSTEM
-        "GLASS", "AFTERGLOW", "TIME" -> ThemeMode.SYSTEM
-        else -> runCatching { ThemeMode.valueOf(saved) }.getOrDefault(ThemeMode.SYSTEM)
+        "LIGHT" -> ThemeMode.LIGHT
+        "DARK" -> ThemeMode.DARK
+        else -> ThemeMode.SYSTEM
     }
 
     fun setMode(context: Context, mode: ThemeMode) {
         _mode.value = mode
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_MODE, mode.name).apply()
+    }
+
+    fun setDynamicColor(context: Context, enabled: Boolean) {
+        _dynamicColor.value = enabled
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_DYNAMIC, enabled).apply()
     }
 
     fun setAccent(context: Context, tone: AccentTone) {
@@ -65,12 +71,10 @@ object ThemeSettings {
     }
 
     fun setKana(context: Context, enabled: Boolean) {
-        _kana.value = enabled
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_KANA, enabled).apply()
+        _kana.value = false
     }
 
     fun setAmbient(context: Context, enabled: Boolean) {
-        _ambient.value = enabled
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_AMBIENT, enabled).apply()
+        _ambient.value = false
     }
 }

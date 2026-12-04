@@ -460,6 +460,7 @@ fun StateMessage(
 // region Sub-page header
 
 /** Header for pages opened on top of a tab (playlist, market): back button, title, subtitle, actions. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun SubPageHeader(
     title: String,
@@ -470,30 +471,44 @@ fun SubPageHeader(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     if (handleBack) BackHandler(onBack = onBack)
-    Row(
-        modifier.fillMaxWidth().statusBarsPadding().padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        YumeIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onClick = onBack, modifier = Modifier.testTag("subpage_back"))
-        Column(Modifier.weight(1f).padding(start = 4.dp)) {
-            // Editorial overline: the page's kanji in the accent, then the brand (設定 · YUMEIRO).
-            // The kanji is decorative, so TalkBack skips it; the title below is the heading.
-            val kana = if (kanaEnabled()) androidx.compose.runtime.remember(title) { Kana.forTitle(title) } else null
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (kana != null) {
-                    Text(kana, style = dev.asfakul.yumeiro.ui.theme.OverlineStyle, color = dev.asfakul.yumeiro.ui.theme.SpotifyGreen, maxLines = 1,
-                        modifier = Modifier.testTag("subpage_kana").clearAndSetSemantics { })
-                    Text("  ·  ", style = dev.asfakul.yumeiro.ui.theme.OverlineStyle, color = TextTertiary, modifier = Modifier.clearAndSetSemantics { })
+    androidx.compose.material3.TopAppBar(
+        modifier = modifier.fillMaxWidth(),
+        title = {
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("subpage_title").semantics { heading() },
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                Text("YUMEIRO", style = dev.asfakul.yumeiro.ui.theme.OverlineStyle, color = if (kana != null) TextTertiary else dev.asfakul.yumeiro.ui.theme.SpotifyGreen, maxLines = 1,
-                    modifier = Modifier.testTag("yumeiro_mark").clearAndSetSemantics { })
             }
-            Text(title, color = TextPrimary, style = dev.asfakul.yumeiro.ui.theme.PageTitleCompactStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp).testTag("subpage_title").semantics { heading() })
-            subtitle?.let { Text(it, color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp)) }
-        }
-        actions()
-    }
+        },
+        navigationIcon = {
+            androidx.compose.material3.IconButton(
+                onClick = onBack,
+                modifier = Modifier.testTag("subpage_back"),
+            ) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            }
+        },
+        actions = actions,
+        colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+            actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
+    )
 }
 
 // endregion

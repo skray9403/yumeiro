@@ -39,6 +39,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
@@ -84,106 +85,73 @@ object DeveloperInfo {
 
 @Composable
 internal fun SettingsCard(content: @Composable () -> Unit) {
-    // Same glass + moon hairline as the Settings home groups, so every page reads as one system.
-    val shape = dev.asfakul.yumeiro.ui.theme.Yume.shapeLg
-    Card(
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.fillMaxWidth(),
-        shape = shape,
-        colors = CardDefaults.cardColors(containerColor = GlassFill),
-        border = androidx.compose.foundation.BorderStroke(1.dp, dev.asfakul.yumeiro.ui.components.rememberMoonHairline()),
-    ) { Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) { content() } }
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            content()
+        }
+    }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun AppearanceSettingsCard() {
     val context = LocalContext.current
-    remember(context) { ThemeSettings.init(context); ThemeSettings }
+    remember(context) { ThemeSettings.init(context); 0 }
     val mode by ThemeSettings.mode.collectAsState()
-    val ambient by ThemeSettings.ambient.collectAsState()
-    val kana by ThemeSettings.kana.collectAsState()
-    SettingsCard {
-        ThemeMode.entries.forEach { m ->
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                    .clickable { ThemeSettings.setMode(context, m) }
-                    .padding(vertical = 4.dp)
-                    .testTag("theme_${m.name.lowercase()}"),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = mode == m, onClick = { ThemeSettings.setMode(context, m) },
-                    colors = RadioButtonDefaults.colors(selectedColor = SpotifyGreen))
-                Column(Modifier.weight(1f)) {
-                    Text(m.label, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
-                    Text(m.description, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+    val dynamicColor by ThemeSettings.dynamicColor.collectAsState()
+    val modes = ThemeMode.entries
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        GroupLabel("Theme")
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            modes.forEachIndexed { index, m ->
+                val selected = mode == m
+                val shape = when (index) {
+                    0 -> RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 6.dp, bottomEnd = 6.dp)
+                    modes.lastIndex -> RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 24.dp, bottomEnd = 24.dp)
+                    else -> RoundedCornerShape(6.dp)
                 }
-                // Each theme's own 夢色 scene, so the vibe is visible before choosing it.
-                val preview = dev.asfakul.yumeiro.ui.theme.previewPaletteFor(m, androidx.compose.foundation.isSystemInDarkTheme(), dev.asfakul.yumeiro.ui.theme.LocalMtPalette.current)
-                Box(
-                    Modifier.padding(start = 8.dp).size(width = 36.dp, height = 48.dp).clip(RoundedCornerShape(10.dp))
-                        .dreamScenePreview(preview)
-                        .border(if (mode == m) 2.dp else 1.dp, if (mode == m) SpotifyGreen else TextPrimary.copy(alpha = 0.14f), RoundedCornerShape(10.dp)),
-                )
+                Surface(
+                    shape = shape,
+                    color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .clip(shape)
+                        .clickable { ThemeSettings.setMode(context, m) }
+                        .testTag("theme_mode_${m.name.lowercase()}"),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = m.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         }
-        SettingsDivider()
-        AccentToneSection(mode)
-        SettingsDivider()
-        BackdropSettingsSection()
-        SettingsDivider()
-        SettingsToggleRow(
-            title = "Ambient colour from artwork",
-            subtitle = "Tint the background glow with the colour of what's playing",
-            checked = ambient,
-            onCheckedChange = { ThemeSettings.setAmbient(context, it) },
-            testTag = "toggle_ambient",
-        )
-        SettingsDivider()
-        SettingsToggleRow(
-            title = "Japanese accents",
-            subtitle = "Small kana labels such as 設定 and 音楽 above page titles. Off: English only",
-            checked = kana,
-            onCheckedChange = { ThemeSettings.setKana(context, it) },
-            testTag = "toggle_kana",
-        )
-    }
-}
-
-/** TH-1: accent colour over the theme. Round moon swatches (48 dp targets) with their kana. */
-@Composable
-private fun AccentToneSection(mode: ThemeMode) {
-    val context = LocalContext.current
-    val accent by ThemeSettings.accent.collectAsState()
-    Text("Accent colour", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
-    Text(
-        if (mode == ThemeMode.DYNAMIC) "Material You uses your wallpaper colours; the accent applies to the other themes"
-        else "Buttons, highlights and the selected tab",
-        color = TextSecondary, style = MaterialTheme.typography.bodySmall,
-    )
-    Spacer(Modifier.height(10.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        dev.asfakul.yumeiro.ui.theme.AccentTone.entries.forEach { t ->
-            val selected = accent == t
-            Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                    .clickable(onClickLabel = t.label) { ThemeSettings.setAccent(context, t) }
-                    .padding(vertical = 4.dp).testTag("accent_${t.name.lowercase()}")
-                    .semantics { this.selected = selected },
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
-                    Modifier.size(48.dp).clip(CircleShape)
-                        .background(Brush.radialGradient(listOf(t.swatch, t.swatch.copy(alpha = 0.55f))))
-                        .border(if (selected) 3.dp else 1.dp, if (selected) TextPrimary else TextPrimary.copy(alpha = 0.18f), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) { Text(t.kana, color = Color(0xFF101014), fontSize = 18.sp, fontWeight = FontWeight.Bold) }
-                Spacer(Modifier.height(4.dp))
-                Text(t.label.substringBefore(' '), color = if (selected) TextPrimary else TextTertiary, fontSize = 11.sp, maxLines = 1)
-            }
+        SettingsCard {
+            val supportsDynamic = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+            SettingsToggleRow(
+                title = "Material You",
+                subtitle = if (supportsDynamic) "Match app colors to your device wallpaper" else "Requires Android 12 or newer",
+                checked = dynamicColor && supportsDynamic,
+                enabled = supportsDynamic,
+                onCheckedChange = { ThemeSettings.setDynamicColor(context, it) },
+                testTag = "theme_dynamic_color",
+            )
         }
     }
 }
 
-/** Settings → Subtitles & intros: captions on by default and the subtitle look (FINAL-47: was on the Player page). */
 @Composable
 fun SubtitleDisplayCard() {
     val context = LocalContext.current

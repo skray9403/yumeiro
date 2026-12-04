@@ -37,7 +37,7 @@ object LaunchLook {
     fun isDark(mode: ThemeMode, systemDark: Boolean, hour: Int): Boolean = when (mode) {
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
-        ThemeMode.SYSTEM, ThemeMode.DYNAMIC -> systemDark
+        ThemeMode.SYSTEM -> systemDark
     }
 
     /** Before setContent: the saved theme's look (prefs are already read for the theme itself). */

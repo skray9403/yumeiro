@@ -125,13 +125,14 @@ fun rememberM3ColorScheme(): Pair<ColorScheme, Boolean> {
     val context = LocalContext.current
     remember(context) { ThemeSettings.init(context); ThemeSettings }
     val mode by ThemeSettings.mode.collectAsStateWithLifecycle()
+    val dynamicEnabled by ThemeSettings.dynamicColor.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
     val isDark = when (mode) {
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
-        ThemeMode.SYSTEM, ThemeMode.DYNAMIC -> systemDark
+        ThemeMode.SYSTEM -> systemDark
     }
-    val useDynamic = (mode == ThemeMode.DYNAMIC || mode == ThemeMode.SYSTEM) &&
+    val useDynamic = dynamicEnabled &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val scheme = when {
         useDynamic && isDark -> dynamicDarkColorScheme(context)
@@ -157,7 +158,7 @@ fun MtPalette.solidSurfaces(): MtPalette = copy(
 fun previewPaletteFor(mode: ThemeMode, systemDark: Boolean, current: MtPalette): MtPalette = when (mode) {
     ThemeMode.LIGHT -> BaseM3ExpressiveLightScheme.toPalette(false)
     ThemeMode.DARK -> BaseM3ExpressiveDarkScheme.toPalette(true)
-    ThemeMode.SYSTEM, ThemeMode.DYNAMIC ->
+    ThemeMode.SYSTEM ->
         if (current.scene == DreamScene.YOU) current
         else (if (systemDark) BaseM3ExpressiveDarkScheme else BaseM3ExpressiveLightScheme).toPalette(systemDark)
 }
