@@ -361,20 +361,6 @@ fun TrackingScreen(onBack: () -> Unit) {
             confirmButton = { TextButton(onClick = { open(c.verificationUrl) }) { Text("Open Simkl") } },
         )
     }
-    lastfmUrl?.let { url ->
-        TsukiDialog(
-            tone = dev.asfakul.yumeiro.ui.components.DialogTone.INFO,
-            onDismissRequest = {},
-            title = { Text("Approve on Last.fm") },
-            text = { Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Text("Tap \"Yes, allow access\" on Last.fm, then come back. This finishes on its own.", color = TextSecondary)
-                Spacer(Modifier.size(12.dp))
-                LinearProgressIndicator(color = SpotifyGreen, trackColor = GlassFill, modifier = Modifier.fillMaxWidth())
-            } },
-            confirmButton = { TextButton(onClick = { open(url) }) { Text("Open Last.fm") } },
-            dismissButton = { TextButton(onClick = { lastfmJob?.cancel(); lastfmUrl = null }) { Text("Cancel") } },
-        )
-    }
     traktCode?.let { c ->
         TsukiDialog(
             tone = dev.asfakul.yumeiro.ui.components.DialogTone.INFO,

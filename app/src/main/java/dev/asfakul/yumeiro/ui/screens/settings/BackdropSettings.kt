@@ -92,7 +92,7 @@ fun BackdropSettingsSection() {
     Text("Your photo: " + BackdropSettings.ACCEPTED, color = p.textTertiary, fontSize = 11.5.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 2.dp).testTag("backdrop_accepted"))
     Spacer(Modifier.height(10.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-        BackdropStyle.entries.filter { it != BackdropStyle.CALM }.forEach { s ->
+        BackdropStyle.entries.forEach { s ->
             val sel = style == s
             val shape = RoundedCornerShape(16.dp)
             Column(

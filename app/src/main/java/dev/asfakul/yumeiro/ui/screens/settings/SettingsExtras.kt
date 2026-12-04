@@ -73,7 +73,6 @@ import dev.asfakul.yumeiro.ui.theme.TextSecondary
 import dev.asfakul.yumeiro.ui.theme.TextTertiary
 import dev.asfakul.yumeiro.ui.theme.ThemeMode
 import dev.asfakul.yumeiro.ui.theme.ThemeSettings
-import dev.asfakul.yumeiro.ui.theme.palette
 
 object DeveloperInfo {
     const val NAME = "Asfakul Siam"

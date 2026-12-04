@@ -67,11 +67,13 @@ object Profiles {
     private val _current = MutableStateFlow(DEFAULT)
     val currentFlow: StateFlow<String> = _current.asStateFlow()
     @Volatile private var loaded = false
+    @Volatile private var appContext: Context? = null
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     @Synchronized
     fun init(context: Context) {
+        appContext = context.applicationContext
         if (loaded) return
         val p = prefs(context)
         val list = runCatching { JSONArray(p.getString("list", "[]")) }.getOrDefault(JSONArray()).let { a ->
@@ -87,6 +89,11 @@ object Profiles {
     fun find(context: Context, id: String): Profile? = all(context).firstOrNull { it.id == id }
     fun currentId(context: Context): String { init(context); return _current.value }
     fun current(context: Context): Profile = find(context, currentId(context)) ?: all(context).first()
+
+    /** Compatibility for the app shell; init stores only the application context. */
+    fun current(): Profile = appContext?.let(::current)
+        ?: _all.value.firstOrNull { it.id == _current.value }
+        ?: Profile(DEFAULT, "Me", AccentTone.GOLD)
 
     /** True when the app should ask "Who's watching?" at start. */
     fun askAtStart(context: Context): Boolean = all(context).size > 1 || current(context).locked

@@ -190,7 +190,7 @@ fun rememberSetupStatus(): SetupStatus {
         val done = buildSet {
             if (media) add(SetupStep.MEDIA)
             if (ext.installed.isNotEmpty()) add(SetupStep.EXTENSIONS)
-            if (dev.asfakul.yumeiro.sources.SourceHub.mangaProviders().isNotEmpty() || SetupStep.MANGA.name in visited) add(SetupStep.MANGA)
+            if (SetupStep.MANGA.name in visited) add(SetupStep.MANGA)
             if (SetupStep.SEARCH.name in visited) add(SetupStep.SEARCH)
             if (dns.usesAlternative || SetupStep.DNS.name in visited) add(SetupStep.DNS)
             if (notifications) add(SetupStep.NOTIFICATIONS)

@@ -109,7 +109,7 @@ private fun ColorScheme.toPalette(isDark: Boolean) = MtPalette(
     bgBottom = background,
     navBar = surfaceContainerHigh,
     glass = surfaceContainerHigh,
-    miniPlayer = surfaceContainerHighest,
+    miniPlayer = surfaceContainerHigh,
     onMiniPlayer = onSurface,
     chipSelected = secondaryContainer,
     onChipSelected = onSecondaryContainer,
@@ -151,7 +151,7 @@ fun rememberMtPalette(): MtPalette {
 fun MtPalette.solidSurfaces(): MtPalette = copy(
     glass = surfaceContainerHigh,
     navBar = surfaceContainerHigh,
-    miniPlayer = surfaceContainerHighest,
+    miniPlayer = surfaceContainerHigh,
 )
 
 fun previewPaletteFor(mode: ThemeMode, systemDark: Boolean, current: MtPalette): MtPalette = when (mode) {

@@ -437,12 +437,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         
     }
 
-    /**
-     * Music sleep timer (countdown with fade-out, or end of the current song). G6-ST1: process-wide and
-     * driven by the shared player, so it still fires after this ViewModel is cleared (swipe from recents).
-     */
-    val sleepTimer: dev.asfakul.yumeiro.player.SleepTimer = dev.asfakul.yumeiro.player.SleepTimer()
-
     fun seekTo(positionMs: Long) {
         
     }

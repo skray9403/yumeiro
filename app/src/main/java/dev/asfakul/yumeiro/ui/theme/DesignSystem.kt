@@ -48,52 +48,7 @@ fun rememberPageBrush(): Brush {
  * Everything is built once per size/colour in [drawWithCache]; position is read in the draw phase.
  */
 fun Modifier.pageBackground(): Modifier = composed {
-    val p = LocalMtPalette.current
-    val ambientState = LocalAmbientColor.current
-    val view = LocalView.current
-    val context = androidx.compose.ui.platform.LocalContext.current
-    BackdropSettings.init(context) // idempotent: returns at once after the first load
-    val intensity by BackdropSettings.intensity.collectAsState()
-    val photo by rememberBackdropPhoto()
-    val offsetY = remember { mutableFloatStateOf(0f) }
-    this
-        .onGloballyPositioned { offsetY.floatValue = it.positionInRoot().y }
-        .drawWithCache {
-            val top = offsetY.floatValue
-            val ambient = ambientState?.value ?: p.accent
-            val windowH = view.rootView.height.toFloat().takeIf { it > 0f } ?: size.height
-            val w = size.width
-            val brush = Brush.verticalGradient(
-                0f to p.bgTop, 0.42f to p.bgMid, 1f to p.bgBottom,
-                startY = -top, endY = windowH - top
-            )
-            val glowA = backdropGlow(p.isDark, intensity)
-            val halo = Brush.radialGradient(
-                0f to ambient.copy(alpha = glowA), 0.55f to ambient.copy(alpha = glowA * 0.35f), 1f to Color.Transparent,
-                center = Offset(w * 0.78f, -top - w * 0.10f), radius = w * 1.05f,
-            )
-            val echo = Brush.radialGradient(
-                listOf(ambient.copy(alpha = glowA * 0.28f), Color.Transparent),
-                center = Offset(w * 0.05f, -top + windowH * 0.55f), radius = w * 0.8f,
-            )
-            val img = photo
-            // The production night sky stays under every dark scene; a photo replaces it.
-            val sparkles = if (img == null && p.isDark) sparkleField(w, windowH * 0.45f) else emptyList()
-            val starColor = Color.White
-            onDrawBehind {
-                drawRect(brush)
-                if (img != null) drawBackdropPhoto(img, p, top, windowH, intensity)
-                drawRect(halo)
-                drawRect(echo)
-                sparkles.forEach { (c, r, a) ->
-                    val cy = c.y - top
-                    if (cy < -r || cy > size.height + r) return@forEach
-                    val o = Offset(c.x, cy)
-                    drawLine(starColor.copy(alpha = a), o.copy(x = o.x - r), o.copy(x = o.x + r), strokeWidth = r * 0.24f)
-                    drawLine(starColor.copy(alpha = a), o.copy(y = o.y - r), o.copy(y = o.y + r), strokeWidth = r * 0.24f)
-                }
-            }
-        }
+    background(LocalMtPalette.current.background)
 }
 
 /** Deterministic sparkle positions (same sky on every page → no flicker between screens). */

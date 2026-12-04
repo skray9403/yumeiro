@@ -7,6 +7,9 @@ package dev.asfakul.yumeiro.profiles
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.os.Build
 import android.net.Uri
 import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
@@ -45,7 +48,7 @@ object ProfilePhotos {
         val error = runCatching {
             // Shares the backdrop's decoder: down-sampled while decoding, EXIF rotation applied (Android 9+),
             // and a cut-off or damaged file is refused instead of saved half grey.
-            val src = dev.asfakul.yumeiro.ui.theme.BackdropSettings.decodeScaled(context, uri, SIZE)
+            val src = decodeProfilePicture(context, uri, SIZE)
                 ?: return@runCatching "This picture's format isn't supported here. Try a JPEG or PNG."
             if (src.width < 64 || src.height < 64) { src.recycle(); return@runCatching "That picture is too small. Use one at least 64 × 64 px." }
             val (l, t, side) = centreSquare(src.width, src.height)
@@ -64,7 +67,6 @@ object ProfilePhotos {
             when (e) {
                 is java.io.FileNotFoundException, is SecurityException -> "Yumeiro couldn't read that picture. If it's only in the cloud, download it to the phone first."
                 is OutOfMemoryError -> "That picture is too large to open on this phone. Pick a smaller one."
-                is dev.asfakul.yumeiro.ui.theme.BackdropSettings.BrokenPicture -> "That picture couldn't be opened: the file is damaged or incomplete. Try another copy."
                 else -> "That picture couldn't be opened. Try a JPEG or PNG."
             }
         }
@@ -95,4 +97,24 @@ object ProfilePhotos {
 
     /** Already decoded, so a list redraw does not flash the moon first. */
     fun cached(profile: Profiles.Profile): Bitmap? = if (profile.photo > 0L) cache.get("${profile.id}@${profile.photo}") else null
+    /** Decode within a bounded size; profile photos do not depend on the optional backdrop subsystem. */
+    private fun decodeProfilePicture(context: Context, uri: Uri, maxSize: Int): Bitmap? {
+        if (Build.VERSION.SDK_INT >= 28) {
+            return ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                val scale = minOf(1.0, maxSize.toDouble() / maxOf(info.size.width, info.size.height).coerceAtLeast(1))
+                decoder.setTargetSize(
+                    (info.size.width * scale).toInt().coerceAtLeast(1),
+                    (info.size.height * scale).toInt().coerceAtLeast(1),
+                )
+            }
+        }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (maxOf(bounds.outWidth / (sample * 2), bounds.outHeight / (sample * 2)) >= maxSize) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        return context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+    }
 }

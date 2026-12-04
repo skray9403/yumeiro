@@ -408,14 +408,7 @@ private fun CategoryPage(
                             color = TextTertiary, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
                         }
                     }
-                    item("lyrics") {
-                        GroupLabel("Lyrics and scrobbling")
-                        SettingsCard {
-                            LyricsOnlineRow()
-                            SettingsDivider()
-                            SettingsActionRow("Last.fm scrobbling", "Sign in to Last.fm in Tracking", "music_open_lastfm") { onOpenPage("tracking") }
-                        }
-                    }
+
                 }
                 Category.DOWNLOADS -> {
                     item("c") { DownloadSettingsCard() }

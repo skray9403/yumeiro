@@ -24,6 +24,8 @@ object VideoZoom {
 
     data class State(val scale: Float = MIN, val panX: Float = 0f, val panY: Float = 0f) {
         val zoomed: Boolean get() = scale > MIN + 0.001f
+        val offsetX: Float get() = panX
+        val offsetY: Float get() = panY
     }
 
     /** Applies one pinch step ([zoom] factor, [dx]/[dy] pan in px) inside a [width]×[height] view. */
