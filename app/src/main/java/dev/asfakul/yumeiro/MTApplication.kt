@@ -20,7 +20,7 @@ class MTApplication : Application(), ImageLoaderFactory {
      * committed on main with the guard only on the Activity. Yumeiro's own files come back unwrapped.
      */
     override fun getSharedPreferences(name: String?, mode: Int): android.content.SharedPreferences =
-        super.getSharedPreferences(name, mode)
+        dev.asfakul.yumeiro.online.ExtensionPrefs.wrapIfExtension(name, super.getSharedPreferences(name, mode), MTApplication::class.java.classLoader!!)
 
     override fun onCreate() {
         super.onCreate()
@@ -37,6 +37,7 @@ class MTApplication : Application(), ImageLoaderFactory {
         runCatching { dev.asfakul.yumeiro.network.AppProxy.applyWhenIdle(this) }
         // R15: load the settings files the first screen reads, off the main thread.
         dev.asfakul.yumeiro.startup.PrefsWarmup.start(this)
+        runCatching { dev.asfakul.yumeiro.online.ExtensionGuard.install() }
         // Round 2: crash reports are written to the phone (Settings → Crash reports) before anything else can fail.
         runCatching { dev.asfakul.yumeiro.diagnostics.CrashLog.install(this) }
         dev.asfakul.yumeiro.cache.DataCache.init(this)
@@ -48,6 +49,7 @@ class MTApplication : Application(), ImageLoaderFactory {
         dev.asfakul.yumeiro.update.AppVisibility.install(this)
         // Round 2: thermal status + battery saver slow polling and extension work down.
         runCatching { dev.asfakul.yumeiro.player.HeatGuard.install(this) }
+        runCatching { dev.asfakul.yumeiro.online.AccessLadder.attach(this) }
         runCatching { dev.asfakul.yumeiro.stream.CloudRecapture.install(this) }
         // B-29: TeraBox's API reuses the sign-in the user made in the web view (read lazily, off the main thread).
         dev.asfakul.yumeiro.stream.TeraBoxApi.canPlayAv1 = {
@@ -70,6 +72,8 @@ class MTApplication : Application(), ImageLoaderFactory {
         Thread({
             val app = this
             runCatching { dev.asfakul.yumeiro.online.OnlineSettings.init(app) }
+            runCatching { dev.asfakul.yumeiro.online.ExtensionSpeed.init(app) }
+            runCatching { dev.asfakul.yumeiro.online.OnlineRuntime.init(app) }
             runCatching { dev.asfakul.yumeiro.sources.Bridges.start(app) }
             runCatching { dev.asfakul.yumeiro.text.RegexWarmup.run() }
             // Feed (new playlists / news) and occasional suggestions (each switchable in Settings).

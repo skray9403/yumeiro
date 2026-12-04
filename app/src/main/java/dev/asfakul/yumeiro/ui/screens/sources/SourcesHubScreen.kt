@@ -90,8 +90,8 @@ import kotlinx.coroutines.withContext
  * Everything runs on the device; nothing here needs a Yumeiro server.
  */
 @Composable
-fun SourcesHubScreen(onBack: () -> Unit, initialTab: Int = 0) {
-    val tabs = listOf("Aniyomi", "Stremio", "JavaScript", "Home servers", "Script repos")
+fun SourcesHubScreen(onBack: () -> Unit, initialTab: Int = 0, onBrowseOnline: (String?) -> Unit = {}) {
+    val tabs = listOf("CloudStream", "Aniyomi", "Stremio", "JavaScript", "Home servers", "Script repos")
     var tab by rememberSaveable { mutableIntStateOf(initialTab.coerceIn(0, tabs.lastIndex)) }
     val context = LocalContext.current
     LaunchedEffect(Unit) { dev.asfakul.yumeiro.sources.Bridges.start(context.applicationContext) }
@@ -101,16 +101,17 @@ fun SourcesHubScreen(onBack: () -> Unit, initialTab: Int = 0) {
         SubPageHeader(title = "Sources", onBack = onBack, subtitle = "Extensions, add-ons and home servers") {
             TextButton(onClick = { any = true }, modifier = Modifier.testTag("sources_add_any")) { Text("Add anything", color = SpotifyGreen) }
         }
-        if (any) UniversalAddDialog(onDismiss = { any = false }, onServer = { out -> AppMessages.show(context, out.message); tab = 3 })
+        if (any) UniversalAddDialog(onDismiss = { any = false }, onServer = { out -> AppMessages.show(context, out.message); tab = 4 })
         PillTabRow(tabs = tabs, selectedIndex = tab, onSelect = { tab = it }, tagPrefix = "sources_tab")
         // Round 8: tabs glide along the X axis (they used to cut to the new tab in one frame).
         dev.asfakul.yumeiro.ui.components.TabSwap(tab, { it }, Modifier.fillMaxSize(), label = "sources_tab") { t ->
             Column(Modifier.fillMaxSize()) {
                 when (t) {
-                    0 -> TachiyomiTab(TachiyomiExtensions.Kind.ANIME)
-                    1 -> StremioTab()
-                    2 -> JsTab()
-                    4 -> ScriptReposTab()
+                    0 -> CloudStreamTab(onBrowseProvider = onBrowseOnline)
+                    1 -> TachiyomiTab(TachiyomiExtensions.Kind.ANIME)
+                    2 -> StremioTab()
+                    3 -> JsTab()
+                    5 -> ScriptReposTab()
                     else -> ServersTab()
                 }
             }

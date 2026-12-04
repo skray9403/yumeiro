@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Refresh
@@ -121,6 +122,7 @@ fun HomeScreen(
     onNavigateToSettings: () -> Unit,
     onOpenLive: () -> Unit = onNavigateToLibrary,
     onOpenSources: () -> Unit = onNavigateToSettings,
+    onOpenOnline: () -> Unit = onOpenSources,
     modifier: Modifier = Modifier,
 ) {
     val greeting = rememberGreeting()
@@ -138,6 +140,9 @@ fun HomeScreen(
                 )
             },
             actions = {
+                IconButton(onClick = onOpenOnline, modifier = Modifier.testTag("home_online_btn")) {
+                    Icon(Icons.Outlined.Extension, contentDescription = "Extensions")
+                }
                 IconButton(onClick = onOpenSources, modifier = Modifier.testTag("home_sources_btn")) {
                     Icon(Icons.Outlined.Dns, contentDescription = "Sources")
                 }

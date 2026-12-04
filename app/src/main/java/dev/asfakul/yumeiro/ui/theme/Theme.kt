@@ -6,6 +6,8 @@
 package dev.asfakul.yumeiro.ui.theme
 
 import android.os.Build
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
@@ -216,4 +218,25 @@ fun ForceDarkTheme(content: @Composable () -> Unit) {
 fun AppThemeLayer(content: @Composable () -> Unit) {
     val app = LocalAppPalette.current ?: LocalMtPalette.current
     MTPlayerTheme(palette = app, content = content)
+}
+
+
+/**
+ * Material 3 Expressive spring physics tokens (spatial + effects) for app transitions.
+ */
+object YumeiroMotion {
+    fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> =
+        spring(dampingRatio = 0.6f, stiffness = 800f)
+
+    fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> =
+        spring(dampingRatio = 0.8f, stiffness = 380f)
+
+    fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> =
+        spring(dampingRatio = 0.8f, stiffness = 200f)
+
+    fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> =
+        spring(dampingRatio = 1.0f, stiffness = 3800f)
+
+    fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> =
+        spring(dampingRatio = 1.0f, stiffness = 1600f)
 }

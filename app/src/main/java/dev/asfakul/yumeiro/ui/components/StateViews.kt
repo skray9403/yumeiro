@@ -460,6 +460,8 @@ fun StateMessage(
 // region Sub-page header
 
 /** Header for pages opened on top of a tab (playlist, market): back button, title, subtitle, actions. */
+val LocalPredictiveBackHandled = androidx.compose.runtime.compositionLocalOf { false }
+
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun SubPageHeader(
@@ -470,7 +472,7 @@ fun SubPageHeader(
     handleBack: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    if (handleBack) BackHandler(onBack = onBack)
+    if (handleBack && !LocalPredictiveBackHandled.current) BackHandler(onBack = onBack)
     androidx.compose.material3.TopAppBar(
         modifier = modifier.fillMaxWidth(),
         title = {

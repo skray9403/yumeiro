@@ -59,6 +59,23 @@ object UniversalAddInbox {
 
 /** Runs [UniversalAdd] and reports in the app's message bar. Returns the error text or null. */
 internal suspend fun runUniversalAdd(context: android.content.Context, item: UniversalAddInbox.Item, onServer: (UniversalAdd.Outcome) -> Unit = {}): String? {
+    if (item is UniversalAddInbox.Item.Link) {
+        val links = splitMultiLinks(item.text)
+        if (links.size > 1) {
+            val ok = mutableListOf<String>()
+            val errs = mutableListOf<String>()
+            for (link in links) {
+                UniversalAdd.add(context, link)
+                    .onSuccess { out ->
+                        if (out.needsSignIn != null) onServer(out)
+                        ok += out.message
+                    }
+                    .onFailure { e -> errs += OnlineErrors.friendly(e) }
+            }
+            if (ok.isNotEmpty()) AppMessages.show(context, "${ok.size} of ${links.size} added")
+            return if (errs.isEmpty()) null else errs.distinct().joinToString("\n")
+        }
+    }
     val r = when (item) {
         is UniversalAddInbox.Item.Link -> UniversalAdd.add(context, item.text)
         is UniversalAddInbox.Item.File -> {

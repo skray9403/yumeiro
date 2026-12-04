@@ -5,7 +5,18 @@
  */
 package dev.asfakul.yumeiro.ui.screens.settings
 
-import androidx.activity.compose.BackHandler
+import androidx.activity.BackEventCompat
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import dev.asfakul.yumeiro.ui.theme.YumeiroMotion
+import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -100,6 +111,9 @@ fun SettingsScreen(
     onOpenPage: (String) -> Unit = {},
 ) {
     var openName by rememberSaveable { mutableStateOf<String?>(null) }
+    var subBackProgress by remember { mutableFloatStateOf(0f) }
+    var subBackEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+
     val pending by SettingsLaunch.pending.collectAsState()
     LaunchedEffect(pending) {
         val target = pending ?: return@LaunchedEffect
@@ -108,30 +122,69 @@ fun SettingsScreen(
     }
 
     val open = SettingsCatalog.fromName(openName)
-    BackHandler(enabled = open != null) { openName = null }
+    PredictiveBackHandler(enabled = open != null) { progressFlow ->
+        try {
+            progressFlow.collect { event ->
+                subBackProgress = event.progress
+                subBackEdge = event.swipeEdge
+            }
+            subBackProgress = 0f
+            openName = null
+        } catch (_: CancellationException) {
+            subBackProgress = 0f
+        }
+    }
 
-    if (open == null) {
-        SettingsHome(
-            modifier = modifier,
-            onBackClick = onBackClick,
-            onOpenCategory = { cat ->
-                val r = cat.route
-                if (r != null) onOpenPage(r) else openName = cat.name
-            },
-        )
-    } else {
-        SettingsCategoryPage(
-            category = open,
-            modifier = modifier,
-            onBack = { openName = null },
-            onRescanClick = onRescanClick,
-            onClearWatchHistory = onClearWatchHistory,
-            onClearListeningHistory = onClearListeningHistory,
-            onOpenCategory = { cat ->
-                val r = cat.route
-                if (r != null) onOpenPage(r) else openName = cat.name
-            },
-        )
+    AnimatedContent(
+        targetState = open,
+        transitionSpec = {
+            if (targetState != null) {
+                (slideInHorizontally(animationSpec = YumeiroMotion.defaultSpatialSpec()) { it / 4 } +
+                    fadeIn(animationSpec = YumeiroMotion.defaultEffectsSpec())) togetherWith
+                    (slideOutHorizontally(animationSpec = YumeiroMotion.defaultSpatialSpec()) { -it / 10 } +
+                        fadeOut(animationSpec = YumeiroMotion.fastEffectsSpec()))
+            } else {
+                (slideInHorizontally(animationSpec = YumeiroMotion.defaultSpatialSpec()) { -it / 10 } +
+                    fadeIn(animationSpec = YumeiroMotion.defaultEffectsSpec())) togetherWith
+                    (slideOutHorizontally(animationSpec = YumeiroMotion.defaultSpatialSpec()) { it / 4 } +
+                        fadeOut(animationSpec = YumeiroMotion.fastEffectsSpec()))
+            }
+        },
+        label = "settings_category_transition",
+    ) { category ->
+        if (category == null) {
+            SettingsHome(
+                modifier = modifier,
+                onBackClick = onBackClick,
+                onOpenCategory = { cat ->
+                    val r = cat.route
+                    if (r != null) onOpenPage(r) else openName = cat.name
+                },
+            )
+        } else {
+            val predictiveMod = modifier
+                .graphicsLayer {
+                    val p = subBackProgress.coerceIn(0f, 1f)
+                    val scale = 1f - (0.08f * p)
+                    scaleX = scale
+                    scaleY = scale
+                    val dir = if (subBackEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
+                    translationX = dir * 28.dp.toPx() * p
+                }
+                .clip(RoundedCornerShape((28f * subBackProgress.coerceIn(0f, 1f)).dp))
+            SettingsCategoryPage(
+                category = category,
+                modifier = predictiveMod,
+                onBack = { openName = null },
+                onRescanClick = onRescanClick,
+                onClearWatchHistory = onClearWatchHistory,
+                onClearListeningHistory = onClearListeningHistory,
+                onOpenCategory = { cat ->
+                    val r = cat.route
+                    if (r != null) onOpenPage(r) else openName = cat.name
+                },
+            )
+        }
     }
 }
 
