@@ -71,7 +71,7 @@ internal fun ScriptReposTab() {
         loading = true
         EcosystemRegistry.addRepo(context, url)
             .onSuccess { AppMessages.success(context, "${it.name} added · ${it.plugins.size} providers"); refresh() }
-            .onFailure { AppMessages.error(context, OnlineErrors.friendly(it), "Retry") { addRepo(url) } }
+            .onFailure { if (it !is kotlinx.coroutines.CancellationException) AppMessages.error(context, OnlineErrors.friendly(it), "Retry") { addRepo(url) } }
         loading = false
     }
     val installed = state.installed.associateBy { it.repoUrl to it.id }
@@ -115,7 +115,7 @@ internal fun ScriptReposTab() {
                                 loading = true
                                 EcosystemRegistry.install(context, r, e)
                                     .onSuccess { AppMessages.success(context, "${e.name} installed"); OnlineRepository.clearCaches() }
-                                    .onFailure { AppMessages.error(context, OnlineErrors.friendly(it)) }
+                                    .onFailure { if (it !is kotlinx.coroutines.CancellationException) AppMessages.error(context, OnlineErrors.friendly(it)) }
                                 loading = false
                             }
                         }) { Icon(if (upd) Icons.Default.Refresh else Icons.Default.Download, if (upd) "Update ${e.name}" else "Install ${e.name}", tint = SpotifyGreen) }

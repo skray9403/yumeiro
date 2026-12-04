@@ -147,6 +147,12 @@ object AppMessages {
         // Compose frame off the main thread (CalledFromWrongThreadException, slot table left broken, crash
         // when the screen was destroyed). The check-then-set of [waiting] and [_current] below also raced
         // between threads. All message state now changes on the main thread only.
+        if (text.contains("rememberCoroutineScope left", ignoreCase = true) ||
+            text.contains("CoroutineScope left the composition", ignoreCase = true) ||
+            text.equals("Job was cancelled", ignoreCase = true)
+        ) {
+            return
+        }
         if (Looper.myLooper() !== Looper.getMainLooper()) {
             main.post { post(context, text, kind, actionLabel, action, quiet) }
             return

@@ -217,7 +217,7 @@ private fun TachiyomiTab(kind: TachiyomiExtensions.Kind) {
         loading = true
         val r = TachiyomiExtensions.addRepo(context, url, kind)
         r.onSuccess { AppMessages.success(context, "Repository added · $it extensions"); refresh() }
-            .onFailure { AppMessages.error(context, OnlineErrors.friendly(it), "Retry") { scope.launch { addRepo(url) } } }
+            .onFailure { if (it !is kotlinx.coroutines.CancellationException) AppMessages.error(context, OnlineErrors.friendly(it), "Retry") { SourcesInstallScope.scope.launch { addRepo(url) } } }
         loading = false
         return r.isSuccess
     }
@@ -275,7 +275,7 @@ private fun TachiyomiTab(kind: TachiyomiExtensions.Kind) {
                                             busy = a.entry.pkg
                                             TachiyomiExtensions.install(context, a)
                                                 .onSuccess { AppMessages.success(context, "${a.displayName} installed"); afterChange() }
-                                                .onFailure { AppMessages.error(context, OnlineErrors.friendly(it)) }
+                                                .onFailure { if (it !is kotlinx.coroutines.CancellationException) AppMessages.error(context, OnlineErrors.friendly(it)) }
                                             busy = null
                                         }
                                     },
@@ -356,7 +356,7 @@ private fun StremioTab() {
         busy = true
         val r = StremioAddons.add(context, url)
         r.onSuccess { AppMessages.success(context, "${it.name} added"); afterChange() }
-            .onFailure { AppMessages.error(context, OnlineErrors.friendly(it), "Retry") { scope.launch { addAddon(url) } } }
+            .onFailure { if (it !is kotlinx.coroutines.CancellationException) AppMessages.error(context, OnlineErrors.friendly(it), "Retry") { SourcesInstallScope.scope.launch { addAddon(url) } } }
         busy = false
         return r.isSuccess
     }
@@ -417,7 +417,7 @@ private fun JsTab() {
         loading = true
         val r = JsSources.addRepo(context, url)
         r.onSuccess { AppMessages.success(context, "Repository added · $it sources"); refresh() }
-            .onFailure { AppMessages.error(context, OnlineErrors.friendly(it), "Retry") { scope.launch { addRepo(url) } } }
+            .onFailure { if (it !is kotlinx.coroutines.CancellationException) AppMessages.error(context, OnlineErrors.friendly(it), "Retry") { SourcesInstallScope.scope.launch { addRepo(url) } } }
         loading = false
         return r.isSuccess
     }
@@ -461,7 +461,7 @@ private fun JsTab() {
                                     scope.launch {
                                         JsSources.install(context, e)
                                             .onSuccess { AppMessages.success(context, "${e.name} installed"); afterChange() }
-                                            .onFailure { AppMessages.error(context, OnlineErrors.friendly(it)) }
+                                            .onFailure { if (it !is kotlinx.coroutines.CancellationException) AppMessages.error(context, OnlineErrors.friendly(it)) }
                                     }
                                 }) { Icon(if (upd) Icons.Default.Refresh else Icons.Default.Download, if (upd) "Update" else "Install", tint = SpotifyGreen) }
                             }
@@ -533,7 +533,7 @@ private fun ServersTab() {
                     Button(onClick = {
                         scope.launch {
                             scanning = true
-                            found = runCatching { DlnaTree.discover(context) }.getOrElse { AppMessages.error(context, OnlineErrors.friendly(it)); null }
+                            found = runCatching { DlnaTree.discover(context) }.getOrElse { if (it !is kotlinx.coroutines.CancellationException) AppMessages.error(context, OnlineErrors.friendly(it)); null }
                             scanning = false
                         }
                     }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp),
@@ -568,7 +568,7 @@ private fun ServersTab() {
                             scope.launch {
                                 HomeServers.add(context, HomeServers.Kind.DLNA, f.name, f.location, "", "")
                                     .onSuccess { AppMessages.success(context, "${it.name} added"); afterChange() }
-                                    .onFailure { AppMessages.error(context, OnlineErrors.friendly(it)) }
+                                    .onFailure { if (it !is kotlinx.coroutines.CancellationException) AppMessages.error(context, OnlineErrors.friendly(it)) }
                             }
                         }, modifier = Modifier.fillMaxWidth()) { Text(f.name, color = TextPrimary, modifier = Modifier.fillMaxWidth()) }
                     }
