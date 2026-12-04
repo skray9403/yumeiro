@@ -20,7 +20,7 @@ class MTApplication : Application(), ImageLoaderFactory {
      * committed on main with the guard only on the Activity. Yumeiro's own files come back unwrapped.
      */
     override fun getSharedPreferences(name: String?, mode: Int): android.content.SharedPreferences =
-        dev.asfakul.yumeiro.online.ExtensionPrefs.wrapIfExtension(name, super.getSharedPreferences(name, mode), MTApplication::class.java.classLoader!!)
+        super.getSharedPreferences(name, mode)
 
     override fun onCreate() {
         super.onCreate()
@@ -41,8 +41,6 @@ class MTApplication : Application(), ImageLoaderFactory {
         runCatching { dev.asfakul.yumeiro.diagnostics.CrashLog.install(this) }
         dev.asfakul.yumeiro.cache.DataCache.init(this)
         DeviceClass.init(this)
-        // Must come first: a crashing extension must never take the whole app down.
-        dev.asfakul.yumeiro.online.ExtensionGuard.install()
         // FINAL-17 (ADR-049): a full disk inside WorkManager's own threads no longer takes the app down.
         dev.asfakul.yumeiro.diagnostics.DiskFullGuard.install()
         dev.asfakul.yumeiro.security.Privacy.load(this)
@@ -50,12 +48,6 @@ class MTApplication : Application(), ImageLoaderFactory {
         dev.asfakul.yumeiro.update.AppVisibility.install(this)
         // Round 2: thermal status + battery saver slow polling and extension work down.
         runCatching { dev.asfakul.yumeiro.player.HeatGuard.install(this) }
-        // Per-host header profiles that unlocked refused (HTTP 403) streams before.
-        runCatching { dev.asfakul.yumeiro.online.AccessLadder.attach(this) }
-        // YouTube / YouTube Music (no login): NewPipe init + fresh-link refresher for 403/expiry.
-        runCatching { dev.asfakul.yumeiro.youtube.YouTubePlayback.install(this) }
-        // F-02 / F-03 (ADR-042): fresh-link refreshers for Telegram posts and TeraBox / DiskWala pages (no I/O here).
-        runCatching { dev.asfakul.yumeiro.online.telegram.TelegramPlayback.install(this) }
         runCatching { dev.asfakul.yumeiro.stream.CloudRecapture.install(this) }
         // B-29: TeraBox's API reuses the sign-in the user made in the web view (read lazily, off the main thread).
         dev.asfakul.yumeiro.stream.TeraBoxApi.canPlayAv1 = {

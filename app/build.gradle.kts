@@ -238,12 +238,6 @@ android {
       buildConfigField("boolean", "IS_TV_APP", "false")
       buildConfigField("String", "EDITION", "\"phone\"")
     }
-    create("tv") {
-      dimension = "device"
-      minSdk = 24
-      buildConfigField("boolean", "IS_TV_APP", "true")
-      buildConfigField("String", "EDITION", "\"tv\"")
-    }
   }
 
   compileOptions {
