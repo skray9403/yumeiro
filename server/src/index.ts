@@ -13,7 +13,6 @@ import {
 import {
   FANOUT_PER_MESSAGE, buildMessage, buildWake, needsFanout, parseNotice, parseServiceAccount, parseTopics, send, sameSecret, topicFor, validFid, type Notice,
 } from "./fcm.ts";
-import { apiSig, signRequest } from "./lastfm.ts";
 import { plan as hubPlan, shape as hubShape, shelves as hubShelves } from "./hub.ts";
 
 export interface Env {
@@ -68,7 +67,6 @@ export default {
       if (url.pathname === "/v1/devices" && req.method === "DELETE") return await unregister(req, env);
       if (url.pathname === "/v1/fcm/devices" && req.method === "POST") return await fcmRegister(req, env);
       if (url.pathname === "/v1/fcm/devices" && req.method === "DELETE") return await fcmUnregister(req, env);
-      if (url.pathname === "/v1/lastfm/sign" && req.method === "POST") return await lastfmSign(req, env);
       if (url.pathname === "/v1/admin/notify" && req.method === "POST") return await adminNotify(req, env);
       if (url.pathname === "/v1/admin/fcm/stats" && req.method === "GET") return await adminStats(req, env);
       return fail(404, "not_found");
@@ -128,18 +126,6 @@ function cached(r: Response, ttl: number): Response {
   const h = new Headers(r.headers);
   h.set("cache-control", `public, max-age=${ttl}`);
   return new Response(r.body, { status: r.status, headers: h });
-}
-
-/** SEC-LFM (ADR-048): signs one of the app's four Last.fm calls for the built-in key. Never logs parameters. */
-async function lastfmSign(req: Request, env: Env): Promise<Response> {
-  if (!env.LASTFM_SHARED_SECRET || !env.LASTFM_API_KEY) return fail(503, "lastfm_off");
-  if (env.LASTFM_SIGN && !(await env.LASTFM_SIGN.limit({ key: `lfm:${req.headers.get("cf-connecting-ip") ?? "?"}` })).success) return fail(429, "slow_down");
-  if (Number(req.headers.get("content-length") ?? "0") > 40_000) return fail(413, "too_large");
-  let body: unknown;
-  try { body = await req.json(); } catch { return fail(400, "bad_json"); }
-  const r = signRequest(body, env.LASTFM_API_KEY);
-  if ("error" in r) return fail(r.error === "too_large" ? 413 : r.error === "bad_params" ? 400 : 403, r.error);
-  return json({ api_sig: apiSig(r.params, env.LASTFM_SHARED_SECRET) });
 }
 
 async function health(env: Env): Promise<Response> {

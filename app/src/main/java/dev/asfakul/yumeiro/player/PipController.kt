@@ -60,6 +60,56 @@ object PipController {
         activity.enterPictureInPictureMode(params(activity, width, height, playing, autoEnter = false))
     }.getOrDefault(false)
 
+    /**
+     * Updates active PiP parameters (aspect ratio, play/pause actions, and Android 12+ auto-enter)
+     * without forcing an immediate transition into PiP.
+     */
+    fun updateParams(
+        activity: Activity,
+        width: Int,
+        height: Int,
+        playing: Boolean,
+        autoEnter: Boolean,
+        sourceHint: Rect? = null
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            runCatching {
+                activity.setPictureInPictureParams(
+                    params(activity, width, height, playing, autoEnter, sourceHint)
+                )
+            }
+        }
+    }
+
+    /**
+     * Compose state helper observing whether the host activity is currently in Picture-in-Picture
+     * mode, aligned with AndroidX PiP lifecycle callbacks.
+     */
+    @androidx.compose.runtime.Composable
+    fun rememberIsInPipMode(): androidx.compose.runtime.State<Boolean> {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val pipState = androidx.compose.runtime.remember {
+            androidx.compose.runtime.mutableStateOf(inPip.value)
+        }
+        androidx.compose.runtime.DisposableEffect(context) {
+            val activity = context as? androidx.activity.ComponentActivity
+            if (activity != null) {
+                pipState.value = activity.isInPictureInPictureMode
+                val listener = androidx.core.util.Consumer<androidx.core.app.PictureInPictureModeChangedInfo> { info ->
+                    inPip.value = info.isInPictureInPictureMode
+                    pipState.value = info.isInPictureInPictureMode
+                }
+                activity.addOnPictureInPictureModeChangedListener(listener)
+                onDispose {
+                    activity.removeOnPictureInPictureModeChangedListener(listener)
+                }
+            } else {
+                onDispose {}
+            }
+        }
+        return pipState
+    }
+
     @RequiresApi(Build.VERSION_CODES.O)
     private fun actions(context: Context, playing: Boolean): List<RemoteAction> = listOf(
         action(context, CONTROL_REWIND, android.R.drawable.ic_media_rew, "Rewind 10s"),
