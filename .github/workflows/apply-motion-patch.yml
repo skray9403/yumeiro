@@ -19,6 +19,7 @@ jobs:
         run: |
           set -euo pipefail
           cp yumeiro_motion_cs3_edge_to_edge_all3.patch /tmp/yumeiro-motion.patch
+          printf '\n' >> /tmp/yumeiro-motion.patch
           git fetch origin main
           git checkout -B main origin/main
           git apply --check /tmp/yumeiro-motion.patch
