@@ -145,7 +145,7 @@ fun NetworkSettingsCard() {
                         val r = withContext(Dispatchers.IO) { SmartDns.test("example.com", cfg) }
                         testResult = r.fold(
                             { (addrs, ms) -> "${cfg.provider.label}: example.com → ${addrs.firstOrNull()?.hostAddress ?: "?"} in $ms ms" },
-                            { "Failed · ${dev.asfakul.yumeiro.online.OnlineErrors.friendly(it, "no answer")}" },
+                            { "Failed · ${(it.message?.takeIf { m -> m.isNotBlank() } ?: "no answer")}" },
                         )
                         testing = false
                     }

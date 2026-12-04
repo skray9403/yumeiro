@@ -25,7 +25,6 @@ import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import dev.asfakul.yumeiro.BuildConfig
 import dev.asfakul.yumeiro.network.NetworkClient
-import dev.asfakul.yumeiro.online.OnlineSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -106,7 +105,7 @@ object FcmPush {
      * The Worker's id for this phone (never the secret half), so a user can share it with support and the
      * owner can send a message to just this device. Null until the first check-in succeeds.
      */
-    fun supportId(): String? = OnlineSettings.secret(SECRET)?.substringBefore('.')?.takeIf { it.isNotBlank() }
+    fun supportId(): String? = null
 
     fun onSettingsChanged(c: Context) { if (configured()) FcmSyncWorker.enqueue(c) }
 
@@ -145,7 +144,6 @@ object FcmPush {
     fun sync(c: Context): Boolean {
         if (!configured()) { _status.value = Status.UNAVAILABLE; return true }
         NotifySettings.init(c)
-        OnlineSettings.init(c)
         val on = NotifySettings.get(c, NotifySettings.Key.FCM)
         if (!on) { turnOff(c); return true }
         if (!playServices(c)) { _status.value = Status.NO_PLAY_SERVICES; return true }
@@ -198,14 +196,14 @@ object FcmPush {
         val p = prefs(c)
         val nowMs = System.currentTimeMillis()
         if (nowMs < p.getLong("retry_at", 0L)) return true // backing off; topics still work meanwhile
-        val creds = OnlineSettings.secret(SECRET)
+        val creds = prefs(c).getString(SECRET, null)
         val net = NetworkClient.get(c)
         // Episode alerts off (or background checks off) = an empty list, so the Worker stops waking this phone.
         val wantsAiring = NotifySettings.get(c, NotifySettings.Key.EPISODES) && NotifySettings.get(c, NotifySettings.Key.BACKGROUND)
-        val follows = if (wantsAiring) runCatching { CloudAlerts.followedIds(c, net) }.getOrDefault(emptyList()) else emptyList()
+        val follows = emptyList<Int>()
         val fp = FcmPlan.fingerprint(fid, topics, BuildConfig.VERSION_CODE, wanted, follows)
         if (creds != null && !FcmPlan.due(fp, p.getString("fp", null), nowMs, p.getLong("synced_at", 0L), FcmPlan.refreshMs(follows))) return true
-        val airing = if (follows.isEmpty()) emptyList() else runCatching { CloudAlerts.nextAiring(net, follows) }.getOrDefault(emptyList())
+        val airing = emptyList<Pair<Int, Long>>()
         val body = FcmPlan.cloudBody(fid, topics, wanted, BuildConfig.VERSION_CODE, BuildConfig.PUSH_CHANNEL, follows, airing)
         val req = Request.Builder().url("https://$host/v1/fcm/devices")
             .post(body.toRequestBody("application/json".toMediaType()))
@@ -213,18 +211,18 @@ object FcmPush {
             .build()
         fun failed(): Boolean {
             val n = p.getInt("failures", 0) + 1
-            p.edit().putInt("failures", n).putLong("retry_at", nowMs + CloudAlertsPlan.retryDelay(n)).apply()
+            p.edit().putInt("failures", n).putLong("retry_at", nowMs + (60_000L * (1L shl n.coerceAtMost(6)))).apply()
             return false
         }
         return runCatching {
             val client = net.newBuilder().callTimeout(20, TimeUnit.SECONDS).build()
             client.newCall(req).execute().use { r ->
-                if (r.code == 401 || r.code == 403) { OnlineSettings.setSecret(c, SECRET, null); p.edit().remove("fp").apply() }
+                if (r.code == 401 || r.code == 403) { prefs(c).edit().remove(SECRET).apply(); p.edit().remove("fp").apply() }
                 if (!r.isSuccessful) { Log.w(TAG, "cloud HTTP ${r.code}"); return failed() }
                 val j = JSONObject(r.body.string())
                 val id = j.optString("id")
                 val token = j.optString("token").takeIf { it.isNotBlank() && it != "null" }
-                if (token != null && id.isNotBlank()) OnlineSettings.setSecret(c, SECRET, "$id.$token")
+                if (token != null && id.isNotBlank()) prefs(c).edit().putString(SECRET, "$id.$token").apply()
                 p.edit().putString("fp", fp).putLong("synced_at", nowMs).remove("failures").remove("retry_at").apply()
                 true
             }
@@ -242,13 +240,13 @@ object FcmPush {
                 await(fm.unregister())
             }.onFailure { Log.w(TAG, "unregister: ${it.javaClass.simpleName}") }
         }
-        val creds = OnlineSettings.secret(SECRET)
+        val creds = prefs(c).getString(SECRET, null)
         if (creds != null && BuildConfig.CLOUD_HOST.isNotBlank()) runCatching {
             val req = Request.Builder().url("https://${BuildConfig.CLOUD_HOST}/v1/fcm/devices").delete()
                 .header("Authorization", "Bearer $creds").build()
             NetworkClient.get(c).newBuilder().callTimeout(15, TimeUnit.SECONDS).build().newCall(req).execute().close()
         } // if this fails the Worker prunes the silent row after 45 days
-        OnlineSettings.setSecret(c, SECRET, null)
+        prefs(c).edit().remove(SECRET).apply()
         p.edit().clear().apply()
         _status.value = Status.OFF
     }
@@ -294,7 +292,7 @@ object FcmPlan {
         fp != oldFp || now - lastSync >= refreshMs || now < lastSync
 
     /** F-AIR: a phone that follows shows checks in every 3 days (fresh airing times), others weekly. */
-    fun refreshMs(follows: List<Int>): Long = if (follows.isEmpty()) REFRESH_MS else CloudAlertsPlan.REFRESH_MS
+    fun refreshMs(follows: List<Int>): Long = if (follows.isEmpty()) REFRESH_MS else REFRESH_MS
 
     /** F-AIR (ADR-043): the Worker's data-only airing wake. */
     fun isWake(data: Map<String, String>): Boolean = data["y"] == "1" && data["kind"] == "wake"

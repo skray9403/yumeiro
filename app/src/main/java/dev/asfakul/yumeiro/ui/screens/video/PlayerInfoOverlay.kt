@@ -64,16 +64,13 @@ fun PlayerInfoOverlay(player: ExoPlayer, title: String, modifier: Modifier = Mod
     }
     LaunchedEffect(player, fields) {
         while (true) {
-            val online = dev.asfakul.yumeiro.online.OnlineSession.state.value
-            val link = online?.links?.getOrNull(online.linkIndex)
-            val eq = runCatching { dev.asfakul.yumeiro.player.equalizer.EqualizerManager.getInstance(context).equalizerState.value }.getOrNull()
             rows = InfoField.entries.filter { it in fields }.mapNotNull { f ->
                 val v = player.videoFormat
                 val a = player.audioFormat
                 val value: String? = when (f) {
                     InfoField.RESOLUTION -> v?.takeIf { it.width > 0 }?.let { "${it.width}×${it.height}" }
-                    InfoField.SOURCE -> link?.let { l -> l.name.ifBlank { l.source } } ?: title
-                    InfoField.PROVIDER -> online?.api?.takeIf { link != null } ?: link?.source ?: "This device"
+                    InfoField.SOURCE -> title
+                    InfoField.PROVIDER -> "This device"
                     InfoField.QUALITY -> v?.let { minOf(it.width, it.height).takeIf { h -> h > 0 } }?.let { h -> dev.asfakul.yumeiro.player.QualityEngine.label(dev.asfakul.yumeiro.player.QualityEngine.snap(h)) }
                     InfoField.VIDEO_CODEC -> v?.let(::codecName)
                     InfoField.AUDIO_CODEC -> a?.let { codecName(it) + (it.channelCount.takeIf { c -> c > 0 }?.let { c -> " · ${c}ch" } ?: "") + (it.sampleRate.takeIf { r -> r > 0 }?.let { r -> " · ${r / 1000.0}kHz" } ?: "") }
@@ -87,7 +84,7 @@ fun PlayerInfoOverlay(player: ExoPlayer, title: String, modifier: Modifier = Mod
                     InfoField.SUBTITLE_TRACK -> player.currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_TEXT && it.isSelected }?.let { g ->
                         (0 until g.length).firstOrNull { g.isTrackSelected(it) }?.let { g.getTrackFormat(it) }?.let { listOfNotNull(it.label, it.language).joinToString(" · ").ifBlank { "On" } }
                     } ?: "Off"
-                    InfoField.AUDIO_BOOST -> eq?.let { e -> if (e.isEnabled && e.bassBoostStrength > 0) "Bass +${e.bassBoostStrength / 10}%" else if (e.isEnabled) "EQ ${e.currentPreset}" else "Off" } ?: "Off"
+                    InfoField.AUDIO_BOOST -> "Off"
                 }
                 value?.let { f.label to it }
             }

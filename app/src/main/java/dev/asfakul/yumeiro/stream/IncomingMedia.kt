@@ -66,13 +66,8 @@ object IncomingMedia {
         }
         uri ?: return false
         if (pointsIntoPrivateStorage(context, uri)) return false
-        // BUG-2 (E4): a shared YouTube channel link opens the channel, not the player.
-        val scheme = uri.scheme?.lowercase()
-        if ((scheme == "http" || scheme == "https") && dev.asfakul.yumeiro.youtube.YouTube.isChannelUrl(uri.toString())) {
-            dev.asfakul.yumeiro.youtube.YtChannelLaunch.open(uri.toString(), "")
-            return true
-        }
-        when (scheme) {
+
+        when (uri.scheme?.lowercase()) {
             // TOR-1 (owner list 12): magnet links (a browser's "Open with", or a shared info-hash) play through the
             // built-in torrent engine like a pasted one; before, Yumeiro wasn't offered for magnet: at all.
             "http", "https", "rtsp", "rtsps", "rtmp", "magnet" -> open(context, StreamRequest(url = uri.toString()), recent = Recent.LINK)

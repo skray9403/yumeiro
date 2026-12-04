@@ -71,13 +71,6 @@ object StreamResolver {
 
     suspend fun resolve(context: Context, request: StreamRequest, thorough: Boolean = true): Resolution = withContext(Dispatchers.IO) {
         NetworkSettings.init(context.applicationContext)
-        // YouTube / YouTube Music links play in-app through the login-free extractor
-        // (dev.asfakul.yumeiro.youtube); the YouTube-app hand-off stays as the fallback.
-        if (request.group != "YouTube" && PlatformRules.isYouTube(request.url)) {
-            val id = dev.asfakul.yumeiro.youtube.YouTube.idFrom(request.url)
-            val req = id?.let { runCatching { dev.asfakul.yumeiro.youtube.YouTubeStreams.videoRequest(context, it) }.getOrNull() }
-            if (req != null) return@withContext Resolution.Playable(req, Sniff(MediaKind.VIDEO, "YouTube", "extractor"))
-        }
         TorrentSettings.init(context.applicationContext)
         // B-31 (ADR-053): the built-in engine plays torrents itself; TorrServer (if set) is the fallback.
         val torrent = LinkHosts.classify(request.url) as? LinkHosts.Torrent
@@ -98,16 +91,9 @@ object StreamResolver {
         if (torrent != null && TorrentSettings.server.value.isBlank() && !TorrentSettings.engineAccepted.value &&
             dev.asfakul.yumeiro.stream.torrent.TorrentStreams.offered(context)
         ) return@withContext torrentEngineOff(torrent.link)
-        dev.asfakul.yumeiro.online.telegram.TelegramPublic.enabled = dev.asfakul.yumeiro.FeatureFlags.on(context, dev.asfakul.yumeiro.FeatureFlags.Flag.TELEGRAM_PUBLIC)
         var r = resolveBlocking(request, defaultUserAgent(context), StreamInterceptors.clientFor(request.url, NetworkClient.get(context)), thorough)
         // ADCHAIN-3 (item 28): a shortener link the resolver could not open: try the plain-HTTP chain walk first.
         if (r is Resolution.NeedsBrowser || r is Resolution.Failed) AdChainBridge.after(context, request, r, thorough)?.let { r = it }
-        // A page that embeds a YouTube player: play that video in-app too (hand-off stays the fallback).
-        if (r is Resolution.Handoff && r.platform == "YouTube" && request.group != "YouTube") {
-            val id = dev.asfakul.yumeiro.youtube.YouTube.idFrom(r.url)
-            val req = id?.let { runCatching { dev.asfakul.yumeiro.youtube.YouTubeStreams.videoRequest(context, it) }.getOrNull() }
-            if (req != null) return@withContext Resolution.Playable(req, Sniff(MediaKind.VIDEO, "YouTube", "extractor"))
-        }
         r
     }
 
@@ -122,24 +108,8 @@ object StreamResolver {
         "or open this link in a torrent app."
 
     /** F-02 (ADR-042): plays the video Telegram's public web preview links for this post. */
-    private fun resolveTelegram(request: StreamRequest, route: LinkHosts.TelegramPost, client: OkHttpClient): Resolution {
-        val tg = dev.asfakul.yumeiro.online.telegram.TelegramPublic
-        return when (val r = tg.fetchPost(client, route.channel, route.post)) {
-            is dev.asfakul.yumeiro.online.telegram.TelegramPublic.Result.Failed -> Resolution.Failed("Telegram post can't play", r.message)
-            is dev.asfakul.yumeiro.online.telegram.TelegramPublic.Result.Ok -> Resolution.Playable(
-                request.copy(
-                    url = r.value.videoUrl!!,
-                    title = request.title.ifBlank { r.value.text.lineSequence().firstOrNull()?.take(80)?.ifBlank { null } ?: "@${route.channel} · ${route.post}" },
-                    format = StreamFormat.PROGRESSIVE,
-                    referer = "https://t.me/",
-                    pageUrl = r.value.link,
-                    logoUrl = request.logoUrl ?: r.value.thumbUrl,
-                    group = TELEGRAM_GROUP,
-                ),
-                Sniff(MediaKind.VIDEO, "Telegram", "page"),
-            )
-        }
-    }
+    private fun resolveTelegram(request: StreamRequest, route: LinkHosts.TelegramPost, client: OkHttpClient): Resolution =
+        Resolution.Failed("Telegram post can't play", "Telegram playback is not enabled in this build.")
 
     const val TELEGRAM_GROUP = "Telegram"
 
@@ -159,15 +129,6 @@ object StreamResolver {
         val info = DiskWalaApi.info(client, id)
             ?: return Resolution.Failed("DiskWala file not found", "DiskWala doesn't know this file; it may have been removed.")
         val file = "${info.name} (${DiskWalaApi.sizeLabel(info.bytes)})."
-        if (telegramSignedIn()) {
-            val bot = dev.asfakul.yumeiro.online.telegram.td.TgMiniApp.diskWalaLink(id)
-            return Resolution.NeedsBrowser(
-                "https://t.me/${bot.bot}?startapp=${bot.start}",
-                "$file ${DiskWalaApi.VIA_BOT}",
-                request.copy(title = request.title.ifBlank { info.name }, pageUrl = request.pageUrl ?: route.pageUrl),
-                auto = true,
-            )
-        }
         return Resolution.Handoff(route.pageUrl, "the DiskWala app", "$file ${DiskWalaApi.APP_ONLY} ${DiskWalaApi.SIGN_IN_HINT}")
     }
 
@@ -255,7 +216,7 @@ object StreamResolver {
                     .let { r -> if (r is Resolution.Failed) Resolution.Failed("TorrServer didn't answer", "Check that TorrServer is running at $server. ${r.message}") else r }
             }
             is LinkHosts.TelegramPost -> return resolveTelegram(request, route, client)
-            LinkHosts.TelegramPrivate -> return Resolution.Failed("Private Telegram link", dev.asfakul.yumeiro.online.telegram.TelegramPublic.Messages.PRIVATE)
+            LinkHosts.TelegramPrivate -> return Resolution.Failed("Private Telegram link", "Private Telegram links are not supported.")
             null -> Unit
         }
         val url = request.url.trim()
@@ -281,20 +242,6 @@ object StreamResolver {
         var probe = StreamProbe.probe(request, userAgent, client)
         // Refused (401/403/…): try the header variants a real browser / VLC / the host's own player
         // would send before giving up. Region locks (451) and expired tokens can't be fixed this way.
-        if (probe.failure == null && probe.status in dev.asfakul.yumeiro.online.AccessLadder.ACCESS_CODES && probe.status != 451) {
-            var unlocked: ProbeResult? = null
-            val attempt = dev.asfakul.yumeiro.online.AccessLadder.firstWorking(request, request.pageUrl) { v ->
-                val p = StreamProbe.probe(v, userAgent, client)
-                (p.failure == null && p.status in 200..299).also { if (it) unlocked = p }
-            }
-            val ok = unlocked
-            if (attempt != null && ok != null) {
-                android.util.Log.i("StreamResolver", "HTTP ${probe.status} unlocked by ${attempt.step}")
-                dev.asfakul.yumeiro.online.AccessLadder.learn(request.url, attempt.step)
-                req = attempt.request
-                probe = ok
-            }
-        }
         // ADCHAIN-2: a visitor check in front of a page (link shorteners behind Cloudflare) goes to the page browser,
         // where the user ticks it if the site asks; Yumeiro never answers it for them.
         if (!probe.ok && probe.checkPage) return Resolution.NeedsBrowser(url, CHECK_PAGE_REASON, request)

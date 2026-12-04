@@ -5,7 +5,6 @@
  */
 package dev.asfakul.yumeiro.adchain
 
-import dev.asfakul.yumeiro.online.web.AdFilter
 import dev.asfakul.yumeiro.stream.LinkHosts
 import java.net.URI
 import java.net.URLDecoder
@@ -65,7 +64,6 @@ object AdChainDestinations {
         val host = u.host?.lowercase()?.trimEnd('.') ?: return "no host"
         if (local(host)) return "local address"
         if (under(host.removePrefix("www."), PARKED)) return "dead site"
-        if (AdFilter.isAd(url)) return "ad"
         return null
     }
 

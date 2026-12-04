@@ -62,7 +62,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.asfakul.yumeiro.online.OnlineBookmarks
 import dev.asfakul.yumeiro.ui.components.Hanko
 import dev.asfakul.yumeiro.ui.components.KanjiMark
 import dev.asfakul.yumeiro.ui.components.YuMotion
@@ -117,43 +116,6 @@ object HomeLayout {
     internal fun resetForTests() { _hidden.value = emptySet(); loaded = false }
 }
 
-// ---- New episodes carousel ------------------------------------------------------------------
-
-/** One real carousel entry, built only from what My List and the inbox know about a series. */
-@Immutable
-internal data class EpisodeCard(
-    val bookmark: OnlineBookmarks.Bookmark,
-    /** When Yumeiro found the newest episode (inbox time of the new-episode alert), if known. */
-    val foundAt: Long?,
-) {
-    val fresh: Boolean get() = bookmark.newEpisodes > 0
-
-    /** "Episode 12 is out", "Episodes 11–12 are out", "24 episodes", or null when never checked. */
-    val episodeLine: String? get() {
-        val total = bookmark.episodes
-        val n = bookmark.newEpisodes
-        return when {
-            n > 0 && total > 0 && n == 1 -> "Episode $total is out"
-            n > 0 && total > 0 -> "Episodes ${total - n + 1}–$total are out"
-            n > 0 -> if (n == 1) "1 new episode" else "$n new episodes"
-            total > 0 -> if (total == 1) "1 episode available" else "$total episodes available"
-            else -> null
-        }
-    }
-}
-
-/** Builds carousel entries: series with new episodes first, then the ones you are watching. */
-internal fun episodeCards(bookmarks: List<OnlineBookmarks.Bookmark>, inbox: List<dev.asfakul.yumeiro.notify.Inbox.Item>): List<EpisodeCard> {
-    val fresh = bookmarks.filter { it.newEpisodes > 0 }.sortedByDescending { it.newEpisodes }
-    val watching = bookmarks.filter { it.newEpisodes == 0 && it.status == OnlineBookmarks.Status.WATCHING }.sortedByDescending { it.addedAt }
-    val alerts = inbox.filter { it.kind == dev.asfakul.yumeiro.notify.Inbox.Kind.EPISODE }
-    return (fresh + watching).distinctBy { it.key }.take(12).map { b ->
-        // NewEpisodesWorker posts ids as "ep-<bookmark key>-<hour>"; the newest one dates the find.
-        val at = if (b.newEpisodes > 0) alerts.filter { it.id.startsWith("ep-${b.key}-") }.maxOfOrNull { it.at } else null
-        EpisodeCard(b, at)
-    }
-}
-
 private fun shortDate(ms: Long): String = SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(ms))
 
 /** What one hero slide shows. Built from real data only (My List, inbox, extension rows). */
@@ -171,20 +133,8 @@ internal data class HeroSlide(
     val cta: String,
 )
 
-internal fun EpisodeCard.toSlide() = HeroSlide(
-    key = bookmark.key, name = bookmark.name, poster = bookmark.posterUrl, headers = bookmark.posterHeaders,
-    badge = if (fresh) (if (bookmark.newEpisodes == 1) "New episode" else "${bookmark.newEpisodes} new") else bookmark.status.label,
-    fresh = fresh, line = episodeLine,
-    meta = listOfNotNull(foundAt?.let { "Found ${shortDate(it)}" }, bookmark.api).joinToString(" · "),
-    cta = if (fresh) "Watch now" else "Episodes",
-)
 
 /** Series with new or next episodes, as an auto-advancing hero carousel. */
-@Composable
-internal fun EpisodeCarousel(cards: List<EpisodeCard>, onOpen: (EpisodeCard) -> Unit) {
-    val slides = remember(cards) { cards.map { it.toSlide() } }
-    HeroCarousel(slides, tag = "home_next_episodes") { i -> onOpen(cards[i]) }
-}
 
 /**
  * M3 "hero" carousel (one large item and a peek of the next,
@@ -269,14 +219,12 @@ private fun HeroSlideCard(s: HeroSlide, onClick: () -> Unit) {
     ) {
         // The title's own cover, softly behind everything (no invented artwork).
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (p.isDark) 0.28f else 0.16f }) {
-            dev.asfakul.yumeiro.ui.screens.online.PosterImage(s.poster, s.headers, Modifier.fillMaxSize())
         }
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(p.surfaceContainerHigh.copy(alpha = 0.3f), p.surfaceContainerHigh.copy(alpha = 0.94f), p.surfaceContainerHigh))))
         KanjiMark(if (s.fresh) "新" else "続", Modifier.align(Alignment.TopEnd).padding(end = 12.dp, top = 4.dp), size = 72.sp, alpha = 0.07f)
         Row(Modifier.fillMaxSize().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.fillMaxHeight().aspectRatio(2f / 3f).clip(RoundedCornerShape(16.dp)).background(p.textPrimary.copy(alpha = 0.06f))) {
-                dev.asfakul.yumeiro.ui.screens.online.PosterImage(s.poster, s.headers, Modifier.fillMaxSize())
-                if (s.fresh) Hanko(modifier = Modifier.align(Alignment.TopStart).padding(6.dp))
+                    if (s.fresh) Hanko(modifier = Modifier.align(Alignment.TopStart).padding(6.dp))
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {

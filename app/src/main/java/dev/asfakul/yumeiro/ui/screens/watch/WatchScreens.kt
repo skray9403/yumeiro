@@ -82,7 +82,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.asfakul.yumeiro.ui.components.SkeletonBlock
 import dev.asfakul.yumeiro.ui.components.shimmer
-import dev.asfakul.yumeiro.ui.screens.online.PosterImage
 import dev.asfakul.yumeiro.ui.theme.AccentSecondary
 import dev.asfakul.yumeiro.ui.theme.DarkBackground
 import dev.asfakul.yumeiro.ui.theme.GlassFill
@@ -92,10 +91,6 @@ import dev.asfakul.yumeiro.ui.theme.TextPrimary
 import dev.asfakul.yumeiro.ui.theme.TextSecondary
 import dev.asfakul.yumeiro.ui.theme.TextTertiary
 import dev.asfakul.yumeiro.ui.theme.Unbounded
-import dev.asfakul.yumeiro.youtube.YtItem
-import dev.asfakul.yumeiro.youtube.YtWatch
-import dev.asfakul.yumeiro.youtube.formatYtDuration
-import dev.asfakul.yumeiro.youtube.formatYtViews
 
 // region shared watch-page building blocks
 
@@ -128,7 +123,7 @@ fun WatchScaffold(
         dev.asfakul.yumeiro.ui.theme.AppThemeLayer { PlayerBrandBar(onMinimize = onBack, onClose = onBack, minimizeLabel = "Back") }
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
             if (backdrop != null) {
-                dev.asfakul.yumeiro.ui.screens.online.SoftBackdrop(backdrop, backdropHeaders, Modifier.fillMaxSize(), landscape = true)
+                Box(Modifier.fillMaxSize().background(Color.Black))
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
             } else {
                 Box(Modifier.fillMaxSize().shimmer(RoundedCornerShape(0.dp)))
@@ -457,198 +452,3 @@ fun WatchSectionLabel(title: String, trailing: String? = null) {
 
 // endregion
 
-// region YouTube
-
-/** YouTube-style details under the docked player: title, channel, actions, description, Up next. */
-@Composable
-fun YouTubeWatchPanel(onPlay: (YtItem) -> Unit, modifier: Modifier = Modifier, onOpenChannel: ((url: String, name: String) -> Unit)? = null) {
-    val st by YtWatch.state.collectAsState()
-    val state = st ?: return
-    val context = LocalContext.current
-    val item = state.item
-    val info = state.info
-    var ytDownload by remember(item.id) { mutableStateOf(false) }
-    if (ytDownload) dev.asfakul.yumeiro.ui.screens.online.YouTubeDownloadSheet(item) { ytDownload = false }
-    LazyColumn(modifier.fillMaxSize().testTag("yt_watch_panel"), contentPadding = PaddingValues(bottom = 32.dp)) {
-        item(key = "title") {
-            val views = (info?.views ?: item.views).takeIf { it >= 0 }?.let { formatYtViews(it) }
-            WatchTitle(
-                title = info?.title ?: item.title,
-                overline = if (item.music) "YouTube Music" else if (item.live) "Live" else "YouTube",
-                meta = listOfNotNull(views, info?.uploaded ?: item.uploaded, item.durationSec.takeIf { it > 0 }?.let { formatYtDuration(it) }, info?.category).joinToString(" · "),
-            )
-            PlaybackFactsRow()
-        }
-        item(key = "channel") {
-            // BUG-2 (E1): the channel row opens the channel (it had no click).
-            val chUrl = info?.channelUrl ?: item.channelUrl
-            val chName = info?.channel ?: item.channel
-            val open = if (chUrl != null && onOpenChannel != null) Modifier.clickable(onClickLabel = "Open channel") { onOpenChannel(chUrl, chName) } else Modifier
-            Row(Modifier.fillMaxWidth().then(open).testTag("yt_watch_channel").padding(start = 16.dp, end = 16.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                val avatar = info?.channelAvatar ?: item.channelAvatar
-                Box(
-                    Modifier.size(40.dp).clip(CircleShape).background(Brush.linearGradient(listOf(SpotifyGreen, AccentSecondary))),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text((info?.channel ?: item.channel).take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold)
-                    if (avatar != null) PosterImage(avatar, emptyMap(), Modifier.fillMaxSize())
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(info?.channel ?: item.channel, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val subs = info?.subscribers?.takeIf { it >= 0 }
-                    if (subs != null) Text("${formatYtViews(subs).removeSuffix(" views")} subscribers", color = TextTertiary, fontSize = 12.sp, maxLines = 1)
-                    else if (state.loading) SkeletonBlock(width = 90.dp, height = 10.dp)
-                }
-            }
-        }
-        item(key = "actions") {
-            WatchActionsRow {
-                val likes = info?.likes?.takeIf { it >= 0 }
-                if (likes != null) WatchAction(Icons.Default.ThumbUp, formatYtViews(likes).removeSuffix(" views"), "yt_watch_likes") {}
-                if (!item.live) WatchAction(Icons.Default.Download, "Download", "yt_watch_download") { ytDownload = true }
-                WatchAction(Icons.Default.Share, "Share", "yt_watch_share") {
-                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${item.title}\n${item.url}")
-                    runCatching { context.startActivity(Intent.createChooser(send, "Share video").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                }
-                WatchAction(Icons.Default.ContentCopy, "Copy link", "yt_watch_copy") {
-                    val cm = context.getSystemService(android.content.ClipboardManager::class.java)
-                    cm?.setPrimaryClip(android.content.ClipData.newPlainText("YouTube link", item.url))
-                    dev.asfakul.yumeiro.ui.components.AppMessages.success(context, "Link copied")
-                }
-                WatchAction(Icons.AutoMirrored.Filled.OpenInNew, "Open in browser", "yt_watch_open") {
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(item.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                }
-            }
-        }
-        item(key = "desc") {
-            if (info == null && state.loading) {
-                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SkeletonBlock(width = null, height = 12.dp); SkeletonBlock(width = null, height = 12.dp); SkeletonBlock(width = 200.dp, height = 12.dp)
-                }
-            } else if (info != null) {
-                WatchDescription(info.description, header = info.tags.takeIf { it.isNotEmpty() }?.joinToString("  ") { "#" + it.replace(" ", "") })
-            }
-        }
-        item(key = "upnext") { WatchSectionLabel("Up next", if (state.related.isNotEmpty()) "${state.related.size} videos" else null) }
-        if (state.loading) {
-            items(6, key = { "yt_sk_$it" }) { Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { WatchRowSkeleton() } }
-        } else if (state.related.isEmpty()) {
-            item(key = "norelated") { Text("Nothing related found for this video.", color = TextTertiary, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp)) }
-        } else {
-            items(state.related, key = { "rel_" + it.id }) { r -> RelatedRow(r) { onPlay(r) } }
-        }
-    }
-}
-
-@Composable
-private fun RelatedRow(item: YtItem, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 6.dp).testTag("yt_watch_related"),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Box(Modifier.width(156.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).border(1.dp, dev.asfakul.yumeiro.ui.theme.PageInk.copy(alpha = 0.06f), RoundedCornerShape(12.dp))) {
-            PosterImage(item.thumbnail, emptyMap(), Modifier.fillMaxSize(), Icons.Default.SmartDisplay)
-            val badge = when { item.live -> "LIVE"; item.durationSec > 0 -> formatYtDuration(item.durationSec); else -> null }
-            if (badge != null) Surface(
-                shape = RoundedCornerShape(6.dp), color = if (item.live) Color(0xFFE53950) else Color.Black.copy(alpha = 0.75f),
-                modifier = Modifier.align(Alignment.BottomEnd).padding(5.dp),
-            ) { Text(badge, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)) }
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(item.title, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(3.dp))
-            Text(item.channel, color = TextTertiary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(listOfNotNull(item.views.takeIf { it >= 0 }?.let { formatYtViews(it) }, item.uploaded).joinToString(" · "), color = TextTertiary, fontSize = 11.sp, maxLines = 1)
-        }
-    }
-}
-
-/**
- * The YouTube watch page while the stream is still resolving (or failed). Hidden as soon as the
- * player opens; the docked player then reuses [YouTubeWatchPanel].
- */
-@Composable
-fun YouTubeWatchLayer(playerOpen: Boolean, onPlay: (YtItem) -> Unit, onOpenChannel: ((url: String, name: String) -> Unit)? = null) {
-    val st by YtWatch.state.collectAsState()
-    val state = st ?: return
-    if (playerOpen) return
-    val close = { dev.asfakul.yumeiro.youtube.YouTubePlayback.cancel(); YtWatch.end() }
-    WatchScaffold(
-        backdrop = state.item.thumbnail,
-        onBack = close,
-        tag = "yt_watch_loading",
-        screen = {
-            val err = state.error
-            if (err != null) WatchScreenError("YouTube couldn't play this video: $err", onRetry = { onPlay(state.item) }, onClose = close)
-            else WatchScreenStatus(if (state.item.live) "Joining the live stream…" else "Loading video…", onCancel = close)
-        },
-    ) {
-        // BUG-2 (E6): the channel row works here too (loading or failed page), not only once the player opened.
-        YouTubeWatchPanel(onPlay = onPlay, onOpenChannel = onOpenChannel?.let { open -> { url: String, name: String -> close(); open(url, name) } })
-    }
-}
-
-// endregion
-
-/**
- * Round 10: video size, length, audio language and file size of what is playing, read from the
- * player (extensions rarely send them). Whatever the stream doesn't carry gets a one-line notice
- * instead of silently missing.
- */
-@Composable
-fun PlaybackFactsRow(modifier: Modifier = Modifier, sourceAudio: String? = null, failed: Boolean = false) {
-    val snap by dev.asfakul.yumeiro.player.PlaybackDiagnostics.state.collectAsState()
-    // The stream's own audio tag wins; else what the source link's name says ("Dub · English").
-    val f = remember(snap, sourceAudio) { dev.asfakul.yumeiro.player.PlaybackFacts.of(snap, sourceAudio) }
-    Column(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp).animateContentSize().testTag("watch_playback_facts")) {
-        // META-1b: nothing is playing because no source worked; the facts will never come, so no placeholder.
-        if (f.pending && (failed || snap.error != null)) return@Column
-        if (f.pending) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                repeat(3) { SkeletonBlock(width = 64.dp, height = 22.dp) }
-                Spacer(Modifier.width(4.dp))
-                Text("Reading video details…", color = TextTertiary, fontSize = 11.sp, maxLines = 1)
-            }
-            return@Column
-        }
-        val chips = listOfNotNull(
-            f.resolution?.let { Icons.Default.HighQuality to it },
-            f.duration?.let { Icons.Default.Schedule to it },
-            f.audio?.let { Icons.Default.RecordVoiceOver to it },
-            f.size?.let { Icons.Default.SdStorage to it },
-        )
-        if (chips.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            chips.forEach { (icon, label) ->
-                Surface(shape = RoundedCornerShape(8.dp), color = dev.asfakul.yumeiro.ui.theme.PageInk.copy(alpha = 0.07f)) {
-                    Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(icon, null, tint = SpotifyGreen, modifier = Modifier.size(13.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(label, color = dev.asfakul.yumeiro.ui.theme.PageInk.copy(alpha = 0.85f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    }
-                }
-            }
-        }
-        if (f.missing.isNotEmpty()) {
-            if (chips.isNotEmpty()) Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("watch_facts_missing")) {
-                Icon(androidx.compose.material.icons.Icons.Outlined.VisibilityOff, null, tint = TextTertiary, modifier = Modifier.size(13.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    "This source doesn't share its " + joinNatural(f.missing) + ".",
-                    color = TextTertiary, fontSize = 11.sp, lineHeight = 14.sp,
-                )
-            }
-        } else if (f.sizeEstimated) {
-            Spacer(Modifier.height(4.dp))
-            Text("Size estimated from the stream's bitrate.", color = TextTertiary, fontSize = 10.sp)
-        }
-    }
-}
-
-internal fun joinNatural(parts: List<String>): String = when (parts.size) {
-    0 -> ""
-    1 -> parts[0]
-    else -> parts.dropLast(1).joinToString(", ") + " or " + parts.last()
-}

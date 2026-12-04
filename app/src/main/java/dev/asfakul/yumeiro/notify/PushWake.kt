@@ -23,7 +23,6 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import dev.asfakul.yumeiro.R
 import dev.asfakul.yumeiro.network.NetworkClient
-import dev.asfakul.yumeiro.online.OnlineSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -128,14 +127,14 @@ object PushWake {
 
     fun init(c: Context) {
         if (loaded) return
-        OnlineSettings.init(c.applicationContext)
+        
         reload(c)
         loaded = true
     }
 
     private fun reload(c: Context) {
         val p = prefs(c)
-        val ep = OnlineSettings.secret(SECRET)
+        val ep = prefs(c).getString(SECRET, null)
         _state.value = State(
             enabled = p.getBoolean("enabled", false),
             distributor = runCatching { UnifiedPush.getAckDistributor(c) }.getOrNull(),
@@ -170,9 +169,8 @@ object PushWake {
         init(c)
         runCatching { UnifiedPush.unregister(c) }
         runCatching { UnifiedPush.removeDistributor(c) }
-        OnlineSettings.setSecret(c, SECRET, null)
+        prefs(c).edit().remove(SECRET).apply()
         prefs(c).edit().clear().apply()
-        CloudAlerts.forget(c)
         reload(c)
     }
 
@@ -180,8 +178,8 @@ object PushWake {
 
     internal fun onNewEndpoint(c: Context, url: String) {
         init(c)
-        val old = OnlineSettings.secret(SECRET)
-        OnlineSettings.setSecret(c, SECRET, url)
+        val old = prefs(c).getString(SECRET, null)
+        prefs(c).edit().putString(SECRET, url).apply()
         // A new address means the old scheduled messages go nowhere: start over.
         if (old != url) prefs(c).edit().remove("pending").putLong("refill_at", 0L).putString("schedule", Schedule.UNKNOWN.name).apply()
         prefs(c).edit().remove("error").apply()
@@ -206,9 +204,8 @@ object PushWake {
     }
 
     internal fun onUnregistered(c: Context) {
-        OnlineSettings.setSecret(c, SECRET, null)
+        prefs(c).edit().remove(SECRET).apply()
         prefs(c).edit().putBoolean("enabled", false).remove("pending").apply()
-        CloudAlerts.forget(c)
         reload(c)
     }
 
@@ -253,7 +250,7 @@ object PushWake {
     /** Publishes the missing wake-ups. Blocking. Returns false on a network error (retry later). */
     internal fun refill(c: Context): Boolean {
         init(c)
-        val url = PushPlan.publishUrl(OnlineSettings.secret(SECRET)) ?: return true
+        val url = PushPlan.publishUrl(prefs(c).getString(SECRET, null)) ?: return true
         val p = prefs(c)
         if (p.getString("schedule", null) == Schedule.NO.name) return true
         val now = System.currentTimeMillis()
@@ -279,7 +276,7 @@ object PushWake {
     /** Sends one wake-up right now through the push server, to prove the whole path works. */
     suspend fun sendTest(c: Context): String? = withContext(Dispatchers.IO) {
         init(c)
-        val url = PushPlan.publishUrl(OnlineSettings.secret(SECRET)) ?: return@withContext "No push address yet. Open the push app and wait a moment"
+        val url = PushPlan.publishUrl(prefs(c).getString(SECRET, null)) ?: return@withContext "No push address yet. Open the push app and wait a moment"
         runCatching { publish(url, 0) }.fold(
             onSuccess = { (code, _) -> if (code in 200..299) null else "The push server answered HTTP $code" },
             onFailure = { "Couldn't reach ${url.toHttpUrlOrNull()?.host ?: "the push server"}: ${it.message}" },
@@ -332,7 +329,6 @@ class PushWakeWorker(context: Context, params: WorkerParameters) : CoroutineWork
     override suspend fun getForegroundInfo(): ForegroundInfo = PushWake.foregroundInfo(applicationContext)
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        runCatching { CloudAlerts.sync(applicationContext) } // new endpoint → tell Yumeiro Cloud
         if (!PushWake.refill(applicationContext) && runAttemptCount < 3) Result.retry() else Result.success()
     }
 }

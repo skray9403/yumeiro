@@ -13,8 +13,6 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import dev.asfakul.yumeiro.FeatureFlags
-import dev.asfakul.yumeiro.online.web.SafeWebView
-import dev.asfakul.yumeiro.online.web.SafeWebViewClient
 import dev.asfakul.yumeiro.ui.screens.stream.CapturedStream
 import dev.asfakul.yumeiro.ui.screens.stream.DESKTOP_UA
 import dev.asfakul.yumeiro.ui.screens.stream.PageStreamCapture
@@ -124,16 +122,15 @@ object CloudRecapture {
                     @JavascriptInterface fun onManifest(url: String, kind: String) = page(url, kind)
                     @JavascriptInterface fun onDrm(system: String) = Unit
                 }, "MTFinder")
-                SafeWebView.harden(this)
+                settings.javaScriptEnabled = true
                 // SD-1: playlists behind addresses without an extension are found by their content.
                 PageStreamCapture.addMediaTap(this)
-                webViewClient = object : SafeWebViewClient(onGone = { needsUser.complete(Unit) }) {
+                webViewClient = object : android.webkit.WebViewClient() {
                     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                         val scheme = request?.url?.scheme?.lowercase()
                         return scheme != "http" && scheme != "https"
                     }
                     override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
-                        if (request != null && dev.asfakul.yumeiro.online.web.AdFilter.isAd(request.url.toString())) return dev.asfakul.yumeiro.online.web.AdFilter.blocked()
                         request?.let { record(it.url.toString(), it.method ?: "GET", it.requestHeaders.orEmpty()) }
                         return null
                     }
@@ -146,7 +143,7 @@ object CloudRecapture {
                         view?.evaluateJavascript(PageStreamCapture.HOOK_JS, null)
                     }
                 }
-                dev.asfakul.yumeiro.online.web.SafeWebView.loadUrl(this, pageUrl, old.referer?.let { mapOf("Referer" to it) } ?: emptyMap())
+                loadUrl(pageUrl, old.referer?.let { mapOf("Referer" to it) } ?: emptyMap())
             }
             val found: CapturedStream? = withTimeoutOrNull(PageStreamCapture.AUTO_TIMEOUT_MS) {
                 coroutineScope {

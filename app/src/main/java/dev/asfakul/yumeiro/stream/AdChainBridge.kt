@@ -11,8 +11,6 @@ import android.webkit.CookieManager
 import dev.asfakul.yumeiro.adchain.AdChainDestinations
 import dev.asfakul.yumeiro.adchain.AdChainHttp
 import dev.asfakul.yumeiro.network.NetworkClient
-import dev.asfakul.yumeiro.online.web.BrowserCheck
-import dev.asfakul.yumeiro.online.web.BrowserFilters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Cookie
@@ -33,9 +31,8 @@ object AdChainBridge {
 
     suspend fun after(context: Context, request: StreamRequest, prior: Resolution, thorough: Boolean): Resolution? {
         if (prior !is Resolution.NeedsBrowser && prior !is Resolution.Failed) return null
-        if (!BrowserFilters.resolveLinks.value) return null
         if (!AdChainDestinations.looksLikeChain(request.url)) return null
-        val ua = runCatching { BrowserCheck.userAgent() }.getOrNull() ?: return null
+        val ua = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36" 
         val client = StreamInterceptors.clientFor(request.url, NetworkClient.get(context))
         val walker = AdChainHttp(client, ua)
         val out = walker.walk(request.url)

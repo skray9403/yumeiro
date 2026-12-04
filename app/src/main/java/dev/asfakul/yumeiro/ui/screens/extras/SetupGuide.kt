@@ -171,8 +171,7 @@ fun rememberSetupStatus(): SetupStatus {
     val context = LocalContext.current
     remember { SetupGuide.load(context); true }
     val visited by SetupGuide.visited.collectAsState()
-    val ext by dev.asfakul.yumeiro.online.ExtensionManager.state.collectAsState()
-    val hub by dev.asfakul.yumeiro.sources.SourceHub.state.collectAsState()
+
     val dns by dev.asfakul.yumeiro.network.NetworkSettings.dns.collectAsState()
     // Permission state has no flow; re-read whenever the visited set changes or the guide opens.
     // The checks are binder calls, so they run off the main thread (G12 X2-2); until the first
@@ -186,10 +185,9 @@ fun rememberSetupStatus(): SetupStatus {
     }
     val media = perms.media
     val notifications = perms.notifications
-    return remember(visited, ext.installed, hub.generation, dns, media, notifications) {
+    return remember(visited, dns, media, notifications) {
         val done = buildSet {
             if (media) add(SetupStep.MEDIA)
-            if (ext.installed.isNotEmpty()) add(SetupStep.EXTENSIONS)
             if (SetupStep.MANGA.name in visited) add(SetupStep.MANGA)
             if (SetupStep.SEARCH.name in visited) add(SetupStep.SEARCH)
             if (dns.usesAlternative || SetupStep.DNS.name in visited) add(SetupStep.DNS)

@@ -126,7 +126,7 @@ fun InboxScreen(onBack: () -> Unit, onAction: (String) -> Unit) {
                         refreshing = true
                         if (!Connectivity.isOnline(context)) AppMessages.show(context, "You're offline. Showing saved notifications")
                         else runCatching { AppFeed.sync(context) }.onFailure {
-                            AppMessages.error(context, "Couldn't check for news. " + dev.asfakul.yumeiro.online.OnlineErrors.friendly(it, "Try again later"), "Retry") { sync() }
+                            AppMessages.error(context, "Couldn't check for news. " + (it.message?.takeIf { m -> m.isNotBlank() } ?: "Try again later"), "Retry") { sync() }
                         }
                         refreshing = false
                     } }

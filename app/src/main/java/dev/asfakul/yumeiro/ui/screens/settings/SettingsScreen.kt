@@ -87,11 +87,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.asfakul.yumeiro.BuildConfig
 import dev.asfakul.yumeiro.network.NetworkSettings
-import dev.asfakul.yumeiro.online.anime.AniList
-import dev.asfakul.yumeiro.online.anime.MyAnimeList
 import dev.asfakul.yumeiro.security.Privacy
-import dev.asfakul.yumeiro.tracking.Kitsu
-import dev.asfakul.yumeiro.tracking.Trakt
 import dev.asfakul.yumeiro.ui.components.SubPageHeader
 import dev.asfakul.yumeiro.ui.components.YumeiroMark
 import dev.asfakul.yumeiro.ui.screens.extras.PermissionCenter
@@ -107,7 +103,6 @@ import dev.asfakul.yumeiro.ui.theme.TextPrimary
 import dev.asfakul.yumeiro.ui.theme.TextSecondary
 import dev.asfakul.yumeiro.ui.theme.TextTertiary
 import dev.asfakul.yumeiro.update.ui.UpdateSettingsCard
-import dev.asfakul.yumeiro.youtube.YtAccount
 
 /**
  * Settings home: a search box, a quick health strip and five groups of categories. Each category
@@ -222,21 +217,20 @@ private fun rememberStatuses(): Map<Category, Status> {
     val context = LocalContext.current
     var tick by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) { tick++; onPauseOrDispose { } }
-    remember(context) { NetworkSettings.init(context); YtAccount.init(context); 0 }
+    remember(context) { NetworkSettings.init(context); 0 }
     val dns by NetworkSettings.dns.collectAsState()
-    val yt by YtAccount.state.collectAsState()
     val lock by Privacy.lockEnabled.collectAsState()
     val incognito by Privacy.incognito.collectAsState()
-    return remember(tick, dns, yt, lock, incognito) {
+    return remember(tick, dns, lock, incognito) {
         val notif = PermissionCenter.notificationsAllowed(context)
         val battery = PermissionCenter.batteryUnrestricted(context)
-        val linked = listOf(AniList.signedIn, MyAnimeList.signedIn, Kitsu.signedIn, Trakt.signedIn).count { it }
+        val linked = 0
         buildMap {
             put(Category.NOTIFICATIONS, if (notif) Status("On", true) else Status("Off", false))
             put(Category.BACKGROUND, if (battery) Status("Unrestricted", true) else Status("Optimised", false))
             put(Category.NETWORK, Status(if (dns.usesAlternative) dns.provider.label else if (dns.auto) "Auto" else "System", if (dns.auto || dns.usesAlternative) true else null))
             if (linked > 0) put(Category.TRACKING, Status("$linked linked", true))
-            if (yt.signedIn) put(Category.YOUTUBE, Status("Signed in", true))
+            if (false) put(Category.YOUTUBE, Status("Signed in", true))
             listOfNotNull(if (lock) "Locked" else null, if (incognito) "Incognito" else null).takeIf { it.isNotEmpty() }
                 ?.let { put(Category.PRIVACY, Status(it.joinToString(" · "), true)) }
         }
@@ -387,7 +381,6 @@ private fun CategoryPage(
                         GroupLabel("Who's watching")
                         SettingsCard { dev.asfakul.yumeiro.ui.screens.profiles.ProfilesSettings(context as? android.app.Activity) }
                     }
-                    item("adult") { GroupLabel("18+ content (this profile)"); OnlineSettingsCard(OnlinePart.ADULT) }
                 }
                 Category.VIDEO_QUALITY -> {
                     item("q") { QualityAndAudioCard() }
@@ -395,8 +388,6 @@ private fun CategoryPage(
                 }
                 Category.SUBTITLES -> {
                     item("cc") { GroupLabel("Captions"); SubtitleDisplayCard() }
-                    item("search") { GroupLabel("Subtitle search"); OnlineSettingsCard(OnlinePart.SUBTITLES) }
-                    item("skip") { GroupLabel("Intros and outros"); OnlineSettingsCard(OnlinePart.SKIP) }
                 }
                 Category.MUSIC -> {
                     item("q") { GroupLabel("Quality"); AudioQualityCard() }
@@ -411,7 +402,6 @@ private fun CategoryPage(
 
                 }
                 Category.DOWNLOADS -> {
-                    item("c") { DownloadSettingsCard() }
                     item("v") { GroupLabel("Private downloads"); SettingsCard { PrivateDownloadsRows() } }
                 }
                 Category.LIBRARY -> item("c") {
@@ -427,7 +417,6 @@ private fun CategoryPage(
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             GroupLabel("On-time alerts")
                             PushAlertsCard()
-                            GuideCard(SetupGuides.unifiedPush)
                         }
                     }
                 }

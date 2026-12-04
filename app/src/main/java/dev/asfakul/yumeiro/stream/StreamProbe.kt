@@ -86,11 +86,7 @@ object StreamProbe {
                     complete = complete,
                     retryAfterSeconds = response.header("Retry-After")?.let(RetryAfter::parseSeconds),
                     wwwAuthenticate = response.header("WWW-Authenticate"),
-                    checkPage = response.code !in 200..299 && runCatching {
-                        dev.asfakul.yumeiro.online.web.BrowserCheck.classify(
-                            response.code, response.header("cf-mitigated"), response.header("Server"), response.header("cf-ray") != null, text.orEmpty(),
-                        ) == dev.asfakul.yumeiro.online.web.BrowserCheck.Verdict.CHALLENGE
-                    }.getOrDefault(false),
+                    checkPage = false,
                 )
             }
         } catch (e: IOException) {

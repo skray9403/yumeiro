@@ -160,7 +160,7 @@ object PlaylistMarket {
         return when {
             m.startsWith("HTTP 404") -> "The market is being prepared. Try again in a few minutes"
             root is org.json.JSONException -> "The market catalog is damaged"
-            else -> dev.asfakul.yumeiro.online.OnlineErrors.friendly(e, "Could not load the market")
+            else -> (e.message?.takeIf { it.isNotBlank() } ?: "Could not load the market")
         }
     }
 

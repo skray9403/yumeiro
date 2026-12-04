@@ -177,7 +177,7 @@ fun MTPlayerTheme(palette: MtPalette = rememberMtPalette(), content: @Composable
             shapes = MTPlayerShapes,
         ) {
             val pressTint = (if (palette.isDark) Color.White else Color.Black).copy(alpha = 0.06f)
-            val tv = dev.asfakul.yumeiro.ui.tv.LocalTvMode.current
+            val tv = false
             val focusRing = effectiveScheme.primary
             val indication = remember(pressTint, focusRing, tv) {
                 SoftPressIndication(pressTint, focusRing, if (tv) 1.04f else 1f)

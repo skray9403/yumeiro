@@ -129,8 +129,7 @@ object AdChainPages {
             val href = a.attr("href").trim()
             if (href.isBlank() || href.startsWith("#") || href.startsWith("javascript:", true)) return@firstOrNull false
             val idc = "${a.id()} ${a.className()}".lowercase()
-            ("get-link" in idc || "tp-snp2" in idc || a.text().trim().lowercase() in CONTINUE) &&
-                !dev.asfakul.yumeiro.online.web.AdFilter.isAd(resolve(href, url) ?: href)
+            ("get-link" in idc || "tp-snp2" in idc || a.text().trim().lowercase() in CONTINUE)
         }?.let { resolve(it.attr("href"), url) }
         val waiting = tooEarly || WAIT_MARKERS.any { it in lower } || meta != null || js != null || cont != null
         return Page(if (waiting) Family.COUNTDOWN else Family.PLAIN_PAGE, next = meta ?: js ?: cont, tooEarly = tooEarly)

@@ -103,7 +103,6 @@ object WatchPrefs {
     @Volatile private var loaded = false
 
     fun init(context: Context) {
-        dev.asfakul.yumeiro.online.AudioLanguages.init(context)
         if (loaded) return
         loaded = true
         val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -160,63 +159,21 @@ const val SERVER_GROUP_FOLD_AT = 8
  */
 object AudioSplit {
     enum class Kind(val label: String) { SUB("Sub"), DUB("Dub") }
-    private val AL = dev.asfakul.yumeiro.online.AudioLanguages
-
-    private fun Kind?.of(k: dev.asfakul.yumeiro.online.AudioLanguages.Kind?): Kind? = when (k) { null -> null; dev.asfakul.yumeiro.online.AudioLanguages.Kind.SUB -> Kind.SUB; dev.asfakul.yumeiro.online.AudioLanguages.Kind.DUB -> Kind.DUB }
-
-    /** What [text] says explicitly, or null when it doesn't say. */
-    fun explicit(text: String): Kind? = null.of(AL.classify(text).kind)
-    /** Kind of one link: its own name / source first, then the version it came from. */
-    fun of(linkText: String, version: String): Kind? = null.of(AL.classify(linkText, version).kind)
-
-    /**
-     * Label for a group of [kind] links inside [version]: the version itself when it already says
-     * so ("Sub", "English Dub"), "Sub" / "Dub" for the generic "Sources", else "Version · Dub".
-     */
+    fun explicit(text: String): Kind? = when {
+        text.contains("dub", true) -> Kind.DUB
+        text.contains("sub", true) -> Kind.SUB
+        else -> null
+    }
+    fun of(linkText: String, version: String): Kind? = explicit(linkText) ?: explicit(version)
     fun label(version: String, kind: Kind?): String = when {
         kind == null -> version
         explicit(version) == kind -> version
         version.isBlank() || version.equals("Sources", true) || explicit(version) != null -> kind.label
         else -> "$version · ${kind.label}"
     }
-
-    /** One group of links (indices into the link list). [key] is the language filter key. */
     data class Group(val kind: Kind?, val language: String?, val key: String, val label: String, val indices: List<Int>)
-
-    /**
-     * Groups [texts] (one per link: name + source) of [version]. Sub first, then each dub
-     * language (most sources first; [preferred] first of all), unlabelled dubs, then the rest.
-     * One group only when the links don't say anything different.
-     */
-    fun groups(texts: List<String>, version: String, preferred: String? = null, onlyVersion: Boolean = true): List<Group> {
-        val audio = texts.map { AL.classify(it, version) }
-        val byKey = texts.indices.groupBy { AL.filterKey(audio[it]) }
-        if (byKey.size <= 1) {
-            val key = byKey.keys.firstOrNull().orEmpty()
-            val a = audio.firstOrNull()
-            val kind = null.of(a?.kind)
-            val base = when {
-                kind == Kind.DUB && a?.language != null -> "${label(version, kind)} · ${AL.displayName(a.language)}"
-                // A version called "Sub" whose links say nothing: don't promise subtitles only.
-                onlyVersion && kind == Kind.SUB && explicit(version) == Kind.SUB && texts.none { AL.classify(it).kind != null } -> "Sub & Dub"
-                else -> label(version.ifBlank { "Sources" }, kind)
-            }
-            return listOf(Group(kind, a?.language, key, base, texts.indices.toList()))
-        }
-        val order = byKey.keys.sortedWith(
-            compareBy<String> { k -> when (k) { AL.ORIG -> 0; preferred -> 1; "" -> 4; AL.DUB_OTHER -> 3; else -> 2 } }
-                .thenByDescending { byKey[it]!!.size }.thenBy { it },
-        )
-        return order.map { k ->
-            val idx = byKey.getValue(k)
-            when (k) {
-                AL.ORIG -> Group(Kind.SUB, null, k, "Sub · original audio", idx)
-                AL.DUB_OTHER -> Group(Kind.DUB, null, k, "Dub · other", idx)
-                "" -> Group(null, null, k, "More sources", idx)
-                else -> Group(Kind.DUB, k, k, "Dub · ${AL.displayName(k)}", idx)
-            }
-        }
-    }
+    fun groups(texts: List<String>, version: String, preferred: String? = null, onlyVersion: Boolean = true): List<Group> =
+        listOf(Group(explicit(version), null, "", version.ifBlank { "Sources" }, texts.indices.toList()))
 }
 
 /**
@@ -414,7 +371,7 @@ fun AudioFilterRow(options: List<AudioFilterOption>, selected: String?, onSelect
             }
             chip(null, "All", options.sumOf { it.count }, null)
             options.forEach { o ->
-                chip(o.key, o.label, o.count, when (o.key) { dev.asfakul.yumeiro.online.AudioLanguages.ORIG -> Icons.Default.ClosedCaption; "" -> null; else -> Icons.Default.Mic })
+                chip(o.key, o.label, o.count, when (o.key) { "orig" -> Icons.Default.ClosedCaption; "" -> null; else -> Icons.Default.Mic })
             }
         }
     }
@@ -638,7 +595,7 @@ fun WatchSearchField(query: String, onQuery: (String) -> Unit, hint: String, tag
             // the TextFieldState BasicTextField (the value/onValueChange overload ignores it), so the TV
             // branch uses that one and mirrors its text into [query]. ADR-051.
             val textStyle = TextStyle(color = dev.asfakul.yumeiro.ui.theme.PageInk, fontSize = 13.sp)
-            if (dev.asfakul.yumeiro.ui.tv.LocalTvMode.current) {
+            if (false) {
                 val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
                 val state = androidx.compose.foundation.text.input.rememberTextFieldState(query)
                 val latest = androidx.compose.runtime.rememberUpdatedState(onQuery)

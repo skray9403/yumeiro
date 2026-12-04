@@ -268,7 +268,7 @@ val RowSubtle: Color @Composable get() = TextSecondary.copy(alpha = 0.86f)
  */
 @Composable
 fun sheetDragHandle(): (@Composable () -> Unit)? =
-    if (dev.asfakul.yumeiro.ui.tv.LocalTvMode.current) null else ({ MoonSheetHandle() })
+    { MoonSheetHandle() }
 
 /** Drag handle for every bottom sheet: the moon path as a short gold stroke. */
 @Composable

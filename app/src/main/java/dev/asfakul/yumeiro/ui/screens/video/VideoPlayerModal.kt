@@ -323,7 +323,7 @@ private fun VideoPlayerModalContent(
     // The player opens in the normal (portrait) layout with system bars visible. Only the
     // fullscreen button switches to landscape + immersive mode.
     // BUG-5 TV-5: TV layout always plays full screen (PlayerOrientationRule).
-    val tvPlayer = dev.asfakul.yumeiro.ui.tv.LocalTvMode.current
+    val tvPlayer = false
     var isFullscreen by rememberSaveable { mutableStateOf(PlayerOrientationRule.pinnedFullscreen(tvPlayer, minimized)) }
     var isInPipMode by remember { mutableStateOf(false) }
     // Floating (minimised) or system PiP: only the picture is shown, no controls or watch page.
@@ -400,16 +400,6 @@ private fun VideoPlayerModalContent(
             }
         )
     }
-    // Extensions keep finding subtitles after the video starts; offer those in the captions menu.
-    var lateSubs by remember(video.id) { mutableStateOf<List<dev.asfakul.yumeiro.online.OnlineSubtitle>>(emptyList()) }
-    LaunchedEffect(video.id) {
-        if (!video.id.startsWith("online:")) return@LaunchedEffect
-        dev.asfakul.yumeiro.online.OnlineSession.state.collect { st ->
-            if (st?.videoId != video.id) return@collect
-            val have = externalSubs.map { it.uri.toString() }.toSet()
-            lateSubs = st.subtitles.filter { it.url !in have }.distinctBy { it.url }.take(40)
-        }
-    }
 
     // Network links whose type can't be told from the URL (no extension, redirects, IPTV lists,
     // web pages) are inspected first; everything else starts immediately as before.
@@ -420,8 +410,6 @@ private fun VideoPlayerModalContent(
     var lastSeekTargetMs by remember(video.id) { mutableStateOf<Long?>(null) }
     var lastSeekAt by remember(video.id) { mutableLongStateOf(0L) }
     var seekReopens by remember(video.id) { mutableStateOf(0) }
-    /** Header variant being tried after a refusal; learned for the host once playback starts. */
-    var ladderStep by remember(video.id) { mutableStateOf<dev.asfakul.yumeiro.online.AccessLadder.Step?>(null) }
     // R15 (ADR-006): the player comes from the process-wide PlaybackSession (one player at a time;
     // the next video reuses it instead of building a second one next to it).
     val lease = remember(video.id) { dev.asfakul.yumeiro.player.PlaybackSession.acquire(context, video.id, video.uri) }
@@ -458,9 +446,6 @@ private fun VideoPlayerModalContent(
           } else {
             // Round 13: default speed and default quality from Settings → Quality and audio.
             dev.asfakul.yumeiro.player.VideoPrefs.speed.value.takeIf { it != 1f }?.let { playbackParameters = PlaybackParameters(it) }
-            if (dev.asfakul.yumeiro.player.VideoPrefs.anime4k.value && dev.asfakul.yumeiro.player.HeatGuard.allowGpuUpscale()) runCatching {
-                dev.asfakul.yumeiro.stream.StreamMediaFactory.setEffects(this, listOf(dev.asfakul.yumeiro.player.Anime4kV2.currentEffect()))
-            }
             dev.asfakul.yumeiro.player.VideoPrefs.quality.value.height.takeIf { it > 0 }?.let { h ->
                 trackSelectionParameters = trackSelectionParameters.buildUpon().setMaxVideoSize(Int.MAX_VALUE, h).build()
             }
@@ -492,23 +477,12 @@ private fun VideoPlayerModalContent(
         }
         showToast(if (d == 0) "Rotation reset" else "Rotated ${d}°")
     }
-    // R17 (G3 proposal): video sleep timer, shared with the next episode (VideoSleepTimer).
-    val sleepState by dev.asfakul.yumeiro.player.VideoSleepTimer.timer.state.collectAsState()
-    val sleepLabel = dev.asfakul.yumeiro.ui.screens.player.rememberSleepRemaining(sleepState, "End of this video")
-    val a4kOn by dev.asfakul.yumeiro.player.VideoPrefs.anime4k.collectAsState()
-    val a4kEngine by dev.asfakul.yumeiro.player.Anime4kV2.engine.collectAsState()
-    val a4kPreset by dev.asfakul.yumeiro.player.Anime4kV2.preset.collectAsState()
-    val a4kStyle by dev.asfakul.yumeiro.player.Anime4kV2.style.collectAsState()
-    val a4kTier by dev.asfakul.yumeiro.player.VideoPrefs.gpuTier.collectAsState()
-    val enhanceLabel = dev.asfakul.yumeiro.player.Anime4kV2.label(a4kEngine, a4kOn, a4kPreset, a4kStyle, a4kTier)
+    val sleepLabel: String? = null
+    val enhanceLabel = "Off"
     // F-06: every video starts without boost, and closing the player frees the effect.
     DisposableEffect(exoPlayer, video.id) {
         dev.asfakul.yumeiro.player.VolumeBoost.reset()
         onDispose { dev.asfakul.yumeiro.player.VolumeBoost.reset() }
-    }
-    DisposableEffect(exoPlayer, video.id) {
-        dev.asfakul.yumeiro.player.VideoSleepTimer.attach(exoPlayer, video.id)
-        onDispose { dev.asfakul.yumeiro.player.VideoSleepTimer.detach(exoPlayer) }
     }
     /**
      * Every user seek goes through here. A source ExoPlayer reports as unseekable (a progressive
@@ -536,8 +510,7 @@ private fun VideoPlayerModalContent(
         pendingSeekAt = System.currentTimeMillis()
     }
     androidx.compose.runtime.DisposableEffect(lease) {
-        dev.asfakul.yumeiro.watch.WatchTogether.bind(exoPlayer)
-        onDispose { dev.asfakul.yumeiro.watch.WatchTogether.bind(null) }
+        onDispose {}
     }
     val healthMonitor = remember(lease) {
         PlaybackHealthMonitor(exoPlayer, onLowBandwidth = { action ->
@@ -642,7 +615,7 @@ private fun VideoPlayerModalContent(
         // The player only accepts calls on the main thread, so the result is always handled there.
         coroutineScope.launch(kotlinx.coroutines.Dispatchers.Main.immediate) {
             val r = runCatching { StreamResolver.resolve(context, request, thorough) }
-                .getOrElse { Resolution.Failed("Couldn't open the link", dev.asfakul.yumeiro.online.OnlineErrors.friendly(it, "Check the link and try again.")) }
+                .getOrElse { Resolution.Failed("Couldn't open the link", (it.message?.takeIf { m -> m.isNotBlank() } ?: "Check the link and try again.")) }
             handleResolution(r, positionMs)
         }
     }
@@ -655,10 +628,9 @@ private fun VideoPlayerModalContent(
     // (YouTube resolutions, or other sources of this episode by resolution). Runs off the main thread.
     // BUG-4 (F2): every new source, the PLAYING phase and a source switch rebuild the list. It was
     // keyed on links.size / 5, so sources 2–4 arriving after the first frame never showed up.
-    val onlineState = dev.asfakul.yumeiro.online.OnlineSession.state.collectAsState().value
-    val onlineLinkCount = onlineState?.links?.size ?: 0
-    val onlinePhase = onlineState?.phase
-    val onlinePlayingUrl = onlineState?.link?.url
+    val onlineLinkCount = 0
+    val onlinePhase: Any? = null
+    val onlinePlayingUrl: String? = null
     val playingHeight = activeVideoFormat?.let { f -> minOf(f.width, f.height).takeIf { f.width > 0 && f.height > 0 } } ?: 0
     LaunchedEffect(video.id, onlineLinkCount, onlinePhase, onlinePlayingUrl, playingHeight, engineHeight) {
         // Round 2: local files too (engine levels), and YouTube / Yumix share the downloader's list.
@@ -722,7 +694,6 @@ private fun VideoPlayerModalContent(
 
     /** Applies error-specific, bounded recovery for network streams. */
     fun recoverFrom(error: PlaybackException) {
-        ladderStep = null
         lease.cancel("stable")
         val facts = ErrorFacts.from(error)
         // SEEK-1: an error caused by a seek reopens the same link at the seek target before any source-level step.
@@ -755,11 +726,10 @@ private fun VideoPlayerModalContent(
                 refreshAttempts = refreshAttempts,
                 onlineSource = onFatalError != null,
                 quickRetries = onlineQuickRetries,
-                accessCodes = dev.asfakul.yumeiro.online.AccessLadder.ACCESS_CODES,
+                accessCodes = emptySet(),
             ),
         ) {
-            if (onFatalError == null) dev.asfakul.yumeiro.online.AccessLadder.hint(originalRequest.url, originalRequest.pageUrl)
-            dev.asfakul.yumeiro.online.AccessLadder.next(originalRequest)
+            null
         }
         android.util.Log.i("VideoPlayer", "${error.errorCodeName} (HTTP ${facts.httpStatus}) → ${step::class.simpleName}")
         when (step) {
@@ -802,14 +772,7 @@ private fun VideoPlayerModalContent(
                 }
                 return
             }
-            is dev.asfakul.yumeiro.player.RecoveryRouter.Step.HeaderVariant -> {
-                // Header variants (browser fetch metadata, referer, player UA) before failing over.
-                val attempt = step.attempt
-                showToast("Access denied — ${attempt.step.label.lowercase()}")
-                ladderStep = attempt.step
-                startResolved(attempt.request, pos0)
-                return
-            }
+            is dev.asfakul.yumeiro.player.RecoveryRouter.Step.HeaderVariant -> { return }
             dev.asfakul.yumeiro.player.RecoveryRouter.Step.QuickRetry -> {
                 onlineQuickRetries++
                 isBuffering = true
@@ -972,7 +935,7 @@ private fun VideoPlayerModalContent(
         val audio = groups.withIndex().filter { it.value.type == C.TRACK_TYPE_AUDIO }
             .flatMap { (gi, g) -> (0 until g.length).map { ti -> Triple(gi, ti, g.getTrackFormat(ti).language) } }
         if (audio.size < 2) return false
-        val hit = dev.asfakul.yumeiro.online.AudioLanguages.trackFor(key, audio.map { it.third }).takeIf { it >= 0 } ?: return false
+        val hit = audio.indexOfFirst { it.third?.equals(key, ignoreCase = true) == true }.takeIf { it >= 0 } ?: return false
         val (gi, ti) = audio[hit].let { it.first to it.second }
         if (groups[gi].isTrackSelected(ti)) return true
         switchAudio(gi, ti)
@@ -1253,9 +1216,7 @@ private fun VideoPlayerModalContent(
                 }
                 if (playbackState == Player.STATE_READY) {
                     // The header variant that got past the refusal is remembered for this host.
-                    ladderStep?.let { dev.asfakul.yumeiro.online.AccessLadder.learn(video.uri, it) }
-                    ladderStep = null
-                    clearErrorCard()
+                                clearErrorCard()
                     // SEEK-1: the one quick retry and the link refreshes are per bad spell, not per video: a blip an
                     // hour later used to go straight to the next source.
                     lease.schedule("stable", PlaybackRecovery.STABLE_RESET_MS) { recovery.onStablePlayback(); onlineQuickRetries = 0; refreshAttempts = 0 }
@@ -1502,7 +1463,7 @@ private fun VideoPlayerModalContent(
     val isAnyDialogOpen = chrome.showSleepSheet || chrome.showEnhanceSheet || chrome.showQualityDialog || chrome.showSpeedDialog || chrome.showAspectRatioDialog || chrome.showAudioTrackDialog || chrome.showSubtitleDialog || chrome.showSubtitleStyleDialog || chrome.showVideoInfoDialog || playerError != null
     // Remote / keyboard (TV, Fire TV, Bluetooth keyboards): every key press keeps the controls up
     // a little longer, so walking along the buttons never races the auto-hide.
-    val tvLayout = dev.asfakul.yumeiro.ui.tv.LocalTvMode.current
+    val tvLayout = false
     val inputModeManager = androidx.compose.ui.platform.LocalInputModeManager.current
     val keyDriven = tvLayout || inputModeManager.inputMode == androidx.compose.ui.input.InputMode.Keyboard
     var keyTick by remember { mutableIntStateOf(0) }
@@ -2349,30 +2310,6 @@ private fun VideoPlayerModalContent(
         }
 
         // Dialogs & Modals
-        if (chrome.showEnhanceSheet) {
-            Anime4kSheet(
-                onChanged = { on ->
-                    // Live: the same path the engine levels use (keeps Presentation, respects HeatGuard).
-                    if (on && !dev.asfakul.yumeiro.player.HeatGuard.allowGpuUpscale()) showToast("Anime4K waits until the phone cools down")
-                    applyEngineLevel(exoPlayer, engineHeight, upscale = engineUpscale)
-                },
-                onDismiss = { chrome.showEnhanceSheet = false },
-            )
-        }
-        if (chrome.showSleepSheet) {
-            val t = dev.asfakul.yumeiro.player.VideoSleepTimer.timer
-            dev.asfakul.yumeiro.ui.screens.player.SleepTimerSheet(
-                state = sleepState,
-                onStart = t::start,
-                onEndOfTrack = t::endOfTrack,
-                onExtend = t::extend,
-                onCancel = t::cancel,
-                onDismiss = { chrome.showSleepSheet = false },
-                subject = "Video",
-                endLabel = "End of this video",
-                endIcon = androidx.compose.material.icons.Icons.Default.Movie,
-            )
-        }
         if (chrome.showSpeedDialog) {
             PlaybackSpeedDialog(
                 currentSpeed = currentSpeed,
@@ -2442,13 +2379,7 @@ private fun VideoPlayerModalContent(
                         .build()
                     showToast("Subtitles turned off")
                 },
-                moreFromSource = lateSubs.map { sub ->
-                    sub.language to {
-                        lateSubs = lateSubs - sub
-                        addExternalSubtitle(Uri.parse(sub.url), dev.asfakul.yumeiro.online.OnlinePlayback.subtitleMime(sub.url),
-                            dev.asfakul.yumeiro.online.OnlinePlayback.languageTag(sub.language) ?: "und", sub.language)
-                    }
-                },
+                moreFromSource = emptyList(),
                 onAdjustDelay = { newDelayMs ->
                     subtitleDelayMs = newDelayMs
                     applySubtitleDelay(newDelayMs)
@@ -2599,7 +2530,6 @@ internal fun applyEngineLevel(player: androidx.media3.exoplayer.ExoPlayer, heigh
     val prefs = dev.asfakul.yumeiro.player.VideoPrefs
     val fx = buildList<androidx.media3.common.Effect> {
         if (height != null) add(androidx.media3.effect.Presentation.createForHeight(height))
-        if ((upscale || prefs.anime4k.value) && dev.asfakul.yumeiro.player.HeatGuard.allowGpuUpscale()) add(dev.asfakul.yumeiro.player.Anime4kV2.currentEffect())
         // ROT-1: SurfaceView renderer only (TextureView turns the view). Media3 turns counter-clockwise.
         val turn = dev.asfakul.yumeiro.player.VideoRotation.gpuDegrees
         if (turn != 0) add(androidx.media3.effect.ScaleAndRotateTransformation.Builder().setRotationDegrees((360 - turn).toFloat()).build())

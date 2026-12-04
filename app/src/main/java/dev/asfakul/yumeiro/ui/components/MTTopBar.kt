@@ -153,7 +153,7 @@ fun MTTopBar(
             // the next key opened the rail ("search yields no results"). On TV the box takes focus
             // as it opens; phones keep tap-to-type.
             val inputFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-            val tv = dev.asfakul.yumeiro.ui.tv.LocalTvMode.current
+            val tv = false
             if (tv) androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { inputFocus.requestFocus() } }
             Column(Modifier.fillMaxWidth()) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -305,7 +305,7 @@ fun MTTopBar(
                         modifier = Modifier.testTag("topbar_inbox_action")
                     )
                     // On TV the rail already has Settings at the bottom; one entry is enough.
-                    if (!showBackButton && !dev.asfakul.yumeiro.ui.tv.LocalTvMode.current) {
+                    if (!showBackButton) {
                         TopAction(
                             icon = Icons.Outlined.Settings,
                             contentDescription = "Open Settings",

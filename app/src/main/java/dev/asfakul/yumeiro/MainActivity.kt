@@ -30,7 +30,7 @@ import dev.asfakul.yumeiro.update.UpdateNotifier
  * Extends CloudStream's compatible MainActivity (an AppCompatActivity) so extensions can show their
  * own dialogs and settings screens from the current activity.
  */
-class MainActivity : com.lagradost.cloudstream3.MainActivity() {
+class MainActivity : androidx.appcompat.app.AppCompatActivity() {
     /**
      * ADR-014: when extension code asks for the window manager (it is about to build a dialog or a
      * pop-up), the window it opens next is checked against the extension pop-up policy. The

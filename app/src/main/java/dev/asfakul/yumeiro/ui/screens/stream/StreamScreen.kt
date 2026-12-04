@@ -20,7 +20,6 @@ import dev.asfakul.yumeiro.stream.LiveChannelFeed
 import dev.asfakul.yumeiro.stream.PinnedPlaylists
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import dev.asfakul.yumeiro.ui.screens.online.filterByTitle
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Apps
 import dev.asfakul.yumeiro.stream.StreamPlaylist
@@ -198,7 +197,7 @@ fun StreamScreen(
 
     /** Runs [block] off the main thread; any failure becomes a short message instead of a crash. */
     fun launchSafe(onError: (String) -> Unit = ::toastError, block: suspend () -> Unit) = scope.launch {
-        try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { onError(dev.asfakul.yumeiro.online.OnlineErrors.friendly(e, "Something went wrong. Try again.")) }
+        try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { onError((e.message?.takeIf { m -> m.isNotBlank() } ?: "Something went wrong. Try again.")) }
     }
 
     /** Opens a saved playlist on its own page; [force] re-downloads it first (card menu → Refresh now). */
@@ -280,7 +279,7 @@ fun StreamScreen(
         scope.launch {
             runCatching { StreamRepository.loadPlaylist(context, source, currentRequest().takeIf { source.startsWith("http") }) }
                 .onSuccess { StreamRepository.setPlaylist(name, it); onOpenPlaylist(OPENED_PLAYLIST_SLUG) }
-                .onFailure { error = dev.asfakul.yumeiro.online.OnlineErrors.friendly(it, "Couldn't load this playlist.") }
+                .onFailure { error = (it.message?.takeIf { m -> m.isNotBlank() } ?: "Couldn't load this playlist.") }
             loading = false
         }
     }
@@ -304,7 +303,7 @@ fun StreamScreen(
         loading = true
         scope.launch {
             val r = runCatching { StreamResolver.resolve(context, request, thorough = true) }
-                .getOrElse { Resolution.Failed("Couldn't open the link", dev.asfakul.yumeiro.online.OnlineErrors.friendly(it, "Check the link and try again.")) }
+                .getOrElse { Resolution.Failed("Couldn't open the link", (it.message?.takeIf { m -> m.isNotBlank() } ?: "Check the link and try again.")) }
             loading = false
             when (r) {
                 is Resolution.Playable -> IncomingMedia.open(context, r.request, recent = IncomingMedia.Recent.LINK)
@@ -330,7 +329,7 @@ fun StreamScreen(
             loading = false
             when (r) {
                 // OL-4: the same Offline / Permanent popup as every other download.
-                is Resolution.Playable -> dev.asfakul.yumeiro.ui.screens.downloads.StreamDownloadAsk.ask(context, r.request, u) { error = it }
+                is Resolution.Playable -> error = "Downloads are disabled in this build."
                 is Resolution.NeedsBrowser -> pageFinder = r
                 is Resolution.Handoff -> { handoff = r; error = r.reason }
                 is Resolution.Playlist -> error = "This is a playlist. Open it and download a single channel or file."
@@ -375,7 +374,7 @@ fun StreamScreen(
                 val list = PlaylistStore.channels(app, p.id, forceRefresh = force)
                 if (LiveTvMemory.gen[p.id] == g) loads[p.id] = LiveLoad(loading = false, channels = list)
             } catch (e: CancellationException) { throw e } catch (e: Exception) {
-                if (LiveTvMemory.gen[p.id] == g) loads[p.id] = LiveLoad(loading = false, channels = loads[p.id]?.channels.orEmpty(), error = dev.asfakul.yumeiro.online.OnlineErrors.friendly(e, "Couldn't load this playlist."))
+                if (LiveTvMemory.gen[p.id] == g) loads[p.id] = LiveLoad(loading = false, channels = loads[p.id]?.channels.orEmpty(), error = (e.message?.takeIf { m -> m.isNotBlank() } ?: "Couldn't load this playlist."))
             }
         }
     }
@@ -394,7 +393,7 @@ fun StreamScreen(
         // "Sources for this channel" keep working.
         StreamRepository.setPlaylist(p.name, list, p.id)
         runCatching { IncomingMedia.open(context, ch, recent = IncomingMedia.Recent.LIVE) }
-            .onFailure { toastError("Can't play this stream. ${dev.asfakul.yumeiro.online.OnlineErrors.friendly(it, "Try another channel.")}") }
+            .onFailure { toastError("Can't play this stream. ${(it.message?.takeIf { m -> m.isNotBlank() } ?: "Try another channel.")}") }
     }
     /**
      * NB15D-2: a recently played channel plays with its own playlist when that list is still loaded (so
@@ -404,7 +403,7 @@ fun StreamScreen(
         val hit = activePlaylists.firstNotNullOfOrNull { p -> loads[p.id]?.channels?.takeIf { l -> l.any { it.url == ch.url } }?.let { p to it } }
         if (hit != null) playLive(hit.first, hit.second, hit.second.first { it.url == ch.url })
         else runCatching { IncomingMedia.open(context, ch, recent = IncomingMedia.Recent.LIVE) }
-            .onFailure { toastError("Can't play this stream. ${dev.asfakul.yumeiro.online.OnlineErrors.friendly(it, "Try another channel.")}") }
+            .onFailure { toastError("Can't play this stream. ${(it.message?.takeIf { m -> m.isNotBlank() } ?: "Try another channel.")}") }
     }
     // NBUG-15 (ADR-028): one feed merged from every enabled playlist (pinned first), grouped by category,
     // built off the main thread whenever a playlist's channel list changes (keyed by list identity, so no
@@ -468,7 +467,7 @@ fun StreamScreen(
         val list = loads[e.playlistId]?.channels
         if (p != null && list != null) playLive(p, list, e.channel)
         else runCatching { IncomingMedia.open(context, e.channel, recent = IncomingMedia.Recent.LIVE) }
-            .onFailure { toastError("Can't play this stream. ${dev.asfakul.yumeiro.online.OnlineErrors.friendly(it, "Try another channel.")}") }
+            .onFailure { toastError("Can't play this stream. ${(it.message?.takeIf { m -> m.isNotBlank() } ?: "Try another channel.")}") }
     }
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -644,7 +643,7 @@ fun StreamScreen(
                 Text("Playlists", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
             }
             val q = playlistQuery
-            fun match(p: StreamPlaylist) = q.isBlank() || filterByTitle(listOf(p), q) { it.name }.isNotEmpty()
+            fun match(p: StreamPlaylist) = q.isBlank() || p.name.contains(q, ignoreCase = true)
             val on = activePlaylists.filter(::match)
             val off = disabledPlaylists.filter(::match)
             LazyColumn(
@@ -861,36 +860,6 @@ fun StreamScreen(
         },
         onDismiss = { countryOpen = false },
     )
-    if (filterOpen) dev.asfakul.yumeiro.ui.screens.online.SourceFilterSheet(
-        names = activePlaylists.map { it.id },
-        selected = liveSel,
-        status = { id ->
-            val l = loads[id]
-            when {
-                l == null || (l.loading && l.channels.isEmpty()) -> dev.asfakul.yumeiro.ui.screens.online.SourceStatus.Loading
-                l.channels.isEmpty() && l.error != null -> dev.asfakul.yumeiro.ui.screens.online.SourceStatus.Failed
-                else -> dev.asfakul.yumeiro.ui.screens.online.SourceStatus.Ready(l.channels.size)
-            }
-        },
-        onPick = { liveSel = it; filterOpen = false },
-        onDismiss = { filterOpen = false },
-        pins = pinIds,
-        onTogglePin = { id -> if (!PinnedPlaylists.toggle(app, id)) toast("You can pin up to ${PinnedPlaylists.MAX} playlists") },
-        texts = dev.asfakul.yumeiro.ui.screens.online.SourceFilterTexts.Playlists,
-        label = { id -> playlists.firstOrNull { it.id == id }?.name ?: id },
-    )
-
-    if (addingRemote || creatingLocal) {
-        val remote = addingRemote
-        PlaylistEditDialog(
-            playlist = null, remote = remote,
-            onDismiss = { addingRemote = false; creatingLocal = false },
-            onSave = { name, u ->
-                val p = if (remote) PlaylistStore.addRemote(app, name, u!!) else PlaylistStore.createLocal(app, name)
-                toast(if (remote) "Added ${p.name} (${p.channelCount} streams)" else "Created ${p.name}")
-            },
-        )
-    }
     editing?.let { p ->
         PlaylistEditDialog(
             playlist = p, remote = !p.isLocal,

@@ -17,7 +17,6 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import dev.asfakul.yumeiro.online.NewEpisodesWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Calendar
@@ -55,8 +54,6 @@ object BackgroundWork {
         runCatching { BackgroundClock.arm(c) }
         if (!NotifySettings.get(c, NotifySettings.Key.BACKGROUND)) {
             wm.cancelUniqueWork(DiscoveryWorker.WORK)
-            wm.cancelUniqueWork(NewEpisodesWorker.WORK)
-            wm.cancelUniqueWork(dev.asfakul.yumeiro.online.FeedWarm.WORK)
             return
         }
         val prefs = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -66,16 +63,6 @@ object BackgroundWork {
             wm.enqueueUniquePeriodicWork(DiscoveryWorker.WORK, effective,
                 PeriodicWorkRequestBuilder<DiscoveryWorker>(FEED_HOURS, TimeUnit.HOURS).setConstraints(k)
                     .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES).build())
-            wm.enqueueUniquePeriodicWork(NewEpisodesWorker.WORK, effective,
-                PeriodicWorkRequestBuilder<NewEpisodesWorker>(EPISODE_HOURS, TimeUnit.HOURS).setConstraints(k)
-                    .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES).build())
-            // FE-5: reserve cache. Wi-Fi (unmetered) and battery not low only, every 6 h; kill switch fe5_feed_warm.
-            if (dev.asfakul.yumeiro.FeatureFlags.isOn(dev.asfakul.yumeiro.FeatureFlags.Flag.FE5_FEED_WARM)) {
-                val warm = Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).setRequiresBatteryNotLow(true).build()
-                wm.enqueueUniquePeriodicWork(dev.asfakul.yumeiro.online.FeedWarm.WORK, effective,
-                    PeriodicWorkRequestBuilder<dev.asfakul.yumeiro.online.FeedWarmWorker>(dev.asfakul.yumeiro.online.FeedWarm.PERIOD_HOURS, TimeUnit.HOURS)
-                        .setConstraints(warm).build())
-            } else wm.cancelUniqueWork(dev.asfakul.yumeiro.online.FeedWarm.WORK)
             prefs.edit().putInt("schedule_version", SCHEDULE_VERSION).apply()
         }
     }
@@ -95,7 +82,6 @@ object BackgroundWork {
         // back the new-episode check, which only talks to the user's own extensions.
         runCatching {
             wm.enqueueUniqueWork(CATCH_UP, ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<DiscoveryWorker>().setConstraints(k).build())
-            wm.enqueueUniqueWork(CATCH_UP_EPISODES, ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<NewEpisodesWorker>().setConstraints(k).build())
         }
     }
 
@@ -118,7 +104,6 @@ object BackgroundWork {
         val fast = androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST
         runCatching {
             wm.enqueueUniqueWork(PUSH_CATCH_UP, ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<DiscoveryWorker>().setConstraints(k).setExpedited(fast).build())
-            wm.enqueueUniqueWork(PUSH_CATCH_UP_EPISODES, ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<NewEpisodesWorker>().setConstraints(k).setExpedited(fast).build())
         }
     }
 
@@ -209,7 +194,6 @@ class DiscoveryWorker(context: Context, params: WorkerParameters) : CoroutineWor
         if (feed.exceptionOrNull() is java.io.IOException && runAttemptCount < 3) return@withContext Result.retry()
         BackgroundHealth.markRan(ctx)
         runCatching { PushWake.refillIfDue(ctx) }
-        runCatching { CloudAlerts.sync(ctx) } // no-op unless follows changed or 3 days passed
         runCatching { FcmPush.syncFollows(ctx) } // F-AIR: same for Firebase phones (no Firebase calls)
 
         if (NotifySettings.get(ctx, NotifySettings.Key.NUDGES)) {

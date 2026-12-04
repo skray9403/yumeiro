@@ -974,7 +974,7 @@ fun PlaybackErrorOverlay(
                 Spacer(modifier = Modifier.height(if (compact) 10.dp else 20.dp))
                 // Remote / keyboard: land on the obvious next step so OK works without hunting.
                 val primaryFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-                val keyDriven = dev.asfakul.yumeiro.ui.tv.LocalTvMode.current ||
+                val keyDriven =
                     androidx.compose.ui.platform.LocalInputModeManager.current.inputMode == androidx.compose.ui.input.InputMode.Keyboard
                 val hasAction = actionLabel != null && onAction != null
                 LaunchedEffect(showRetry, keyDriven, hasAction) {

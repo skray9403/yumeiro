@@ -148,8 +148,6 @@ object VideoPrefs {
     fun setQuality(c: Context, v: Quality) { _quality.value = v; edit(c) { putString("quality", v.name) } }
     fun setAudio(c: Context, v: AudioDefault) {
         _audio.value = v; edit(c) { putString("audio", v.name) }
-        // The source lists and the audio track picker follow the same default.
-        dev.asfakul.yumeiro.online.AudioLanguages.setPreferred(c, if (v == AudioDefault.SUB) dev.asfakul.yumeiro.online.AudioLanguages.ORIG else dev.asfakul.yumeiro.online.AudioLanguages.DUB_OTHER)
     }
     fun setSpeed(c: Context, v: Float) { _speed.value = v; edit(c) { putFloat("speed", v) } }
     fun setDecoder(c: Context, v: Decoder) { _decoder.value = v; edit(c) { putString("decoder", v.name) } }

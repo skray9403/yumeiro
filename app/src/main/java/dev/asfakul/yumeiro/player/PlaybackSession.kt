@@ -178,7 +178,6 @@ object PlaybackSession {
             p.addListener(object : Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     dev.asfakul.yumeiro.stats.ActivityLog.VideoClock.playing(app, isPlaying)
-                    dev.asfakul.yumeiro.online.PlayingNow.video(isPlaying) // FE-P
                 }
             })
         }

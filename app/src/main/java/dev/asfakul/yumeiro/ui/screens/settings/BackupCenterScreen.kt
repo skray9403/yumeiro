@@ -65,7 +65,6 @@ import dev.asfakul.yumeiro.backup.AutoBackupWorker
 import dev.asfakul.yumeiro.backup.ResetCenter
 import dev.asfakul.yumeiro.backup.Restart
 import dev.asfakul.yumeiro.cache.DataCache
-import dev.asfakul.yumeiro.online.OnlineErrors
 import dev.asfakul.yumeiro.ui.components.AppMessages
 import dev.asfakul.yumeiro.ui.components.DialogTone
 import dev.asfakul.yumeiro.ui.components.SubPageHeader
@@ -99,7 +98,6 @@ fun BackupScreen(onBack: () -> Unit) {
     var erase by remember { mutableStateOf(false) }
     var cacheBytes by remember { mutableLongStateOf(0L) }
     var location by remember { mutableStateOf(BackupStore.locationLabel(context)) }
-    val repair by dev.asfakul.yumeiro.online.ExtensionManager.repair.collectAsState()
 
     LaunchedEffect(refresh) {
         items = runCatching { BackupStore.list(context) }.getOrDefault(emptyList())
@@ -111,7 +109,7 @@ fun BackupScreen(onBack: () -> Unit) {
         if (busy != null) return
         scope.launch {
             busy = label
-            runCatching { block() }.onFailure { AppMessages.error(context, OnlineErrors.friendly(it)) }
+            runCatching { block() }.onFailure { AppMessages.error(context, (it.message?.takeIf { m -> m.isNotBlank() } ?: "Something went wrong")) }
             busy = null
             refresh++
         }
@@ -140,10 +138,6 @@ fun BackupScreen(onBack: () -> Unit) {
                 .padding(horizontal = 16.dp).padding(bottom = 48.dp),
         ) {
             busy?.let { Text("$it…", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
-            repair?.let { (done, total) ->
-                Text("Downloading your extensions again: $done of $total", color = TextSecondary, fontSize = 13.sp,
-                    modifier = Modifier.padding(top = 8.dp).testTag("backup_repair_progress"))
-            }
 
             // Round 13: Restore gets its own block at the top, so it's never hidden behind the list.
             // After a reinstall Android may hide the old backups from the app; "Choose a backup file"
@@ -270,7 +264,6 @@ fun BackupScreen(onBack: () -> Unit) {
                 SettingsActionRow(ResetCenter.Scope.CACHE.label, ResetCenter.Scope.CACHE.hint, "reset_cache") {
                     work("Clearing cache") {
                         val freed = ResetCenter.clearCache(context)
-                        dev.asfakul.yumeiro.online.OnlineRepository.clearCaches()
                         AppMessages.success(context, "Cache cleared · ${formatFileSize(freed).let { if (it == "Unknown") "0 MB" else it }} freed")
                     }
                 }

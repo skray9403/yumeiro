@@ -295,7 +295,7 @@ fun PrivacyDataCard(onClearWatchHistory: () -> Unit, onClearListeningHistory: ()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pending by remember { mutableStateOf<ClearAction?>(null) }
-    val adultOn by dev.asfakul.yumeiro.online.OnlineSettings.adult.collectAsState()
+    val adultOn = false
 
     pending?.let { a ->
         TsukiDialog(
@@ -321,14 +321,14 @@ fun PrivacyDataCard(onClearWatchHistory: () -> Unit, onClearListeningHistory: ()
         SettingsActionRow("Clear watch history", "Continue watching, resume points and watched marks (device, online and YouTube)", "privacy_clear_watch") {
             pending = ClearAction("Clear watch history?", "Continue watching, resume positions and watched marks are removed everywhere.", "Watch history cleared") {
                 onClearWatchHistory()
-                io { dev.asfakul.yumeiro.online.OnlineHistory.clear(context); dev.asfakul.yumeiro.youtube.YtHistory.clear(context); WatchHistoryClear.streams(context) }
+                io { WatchHistoryClear.streams(context) }
             }
         }
         if (adultOn) {
             SettingsDivider()
             SettingsActionRow("Clear 18+ history", "Only the 18+ titles you watched. Everything else stays", "privacy_clear_adult") {
                 pending = ClearAction("Clear 18+ history?", "Every 18+ title is removed from your history. Other history stays.", "18+ history cleared") {
-                    io { dev.asfakul.yumeiro.online.OnlineHistory.clearAdult(context) }
+                    io { }
                 }
             }
         }
@@ -341,7 +341,7 @@ fun PrivacyDataCard(onClearWatchHistory: () -> Unit, onClearListeningHistory: ()
         SettingsDivider()
         SettingsActionRow("Clear search history", "Recent searches in every search box", "privacy_clear_search") {
             pending = ClearAction("Clear search history?", "All recent searches are forgotten.", "Search history cleared") {
-                io { dev.asfakul.yumeiro.ui.components.RecentSearches.clearAll(context); dev.asfakul.yumeiro.ui.screens.online.SearchHistory.clear(context) }
+                io { dev.asfakul.yumeiro.ui.components.RecentSearches.clearAll(context) }
             }
         }
         SettingsDivider()
@@ -354,7 +354,6 @@ fun PrivacyDataCard(onClearWatchHistory: () -> Unit, onClearListeningHistory: ()
         SettingsActionRow("Clear cache", "Thumbnails and temporary files. Frees space; nothing personal is lost", "privacy_clear_cache") {
             pending = ClearAction("Clear cache?", "Images and temporary files are downloaded again when needed.", "Cache cleared") {
                 io { context.cacheDir.listFiles()?.forEach { it.deleteRecursively() } }
-                dev.asfakul.yumeiro.online.OnlineRepository.clearCaches()
             }
         }
     }

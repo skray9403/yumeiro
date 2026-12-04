@@ -154,14 +154,14 @@ fun PlaylistDetailScreen(
     fun msg(text: String) = AppMessages.show(context, text)
     fun fail(text: String) = AppMessages.error(context, text)
     fun launchSafe(onError: (String) -> Unit = ::fail, block: suspend () -> Unit) = scope.launch {
-        try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { onError(dev.asfakul.yumeiro.online.OnlineErrors.friendly(e, "Something went wrong. Try again.")) }
+        try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { onError((e.message?.takeIf { it.isNotBlank() } ?: "Something went wrong. Try again.")) }
     }
 
     // R16 (G7): a failed start showed "not found" instead of the reason (and no Retry for it).
     var storeError by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         try { PlaylistStore.init(app) } catch (e: CancellationException) { throw e } catch (e: Exception) {
-            storeError = dev.asfakul.yumeiro.online.OnlineErrors.friendly(e, "Couldn't open your playlists. Try again.")
+            storeError = (e.message?.takeIf { it.isNotBlank() } ?: "Couldn't open your playlists. Try again.")
         }
         storeReady = true
     }
@@ -170,7 +170,7 @@ fun PlaylistDetailScreen(
     LaunchedEffect(slug, storeReady, attempt) {
         if (!storeReady) return@LaunchedEffect
         if (storeError != null && attempt > 0) storeError = try { PlaylistStore.init(app); null }
-            catch (e: CancellationException) { throw e } catch (e: Exception) { dev.asfakul.yumeiro.online.OnlineErrors.friendly(e, "Couldn't open your playlists. Try again.") }
+            catch (e: CancellationException) { throw e } catch (e: Exception) { (e.message?.takeIf { it.isNotBlank() } ?: "Couldn't open your playlists. Try again.") }
         storeError?.let { state = LoadState.Failed(it, network = false); return@LaunchedEffect }
         if (isOpened) { state = if (repoId == null && repoChannels.isNotEmpty()) LoadState.Ready else LoadState.NotFound; return@LaunchedEffect }
         val p = PlaylistStore.get(slug) ?: run { state = LoadState.NotFound; return@LaunchedEffect }
@@ -362,7 +362,7 @@ fun PlaylistDetailScreen(
                                 val (index, ch) = v
                                 StreamRow(
                                     ch, subtitle = ch.group ?: ch.resolvedFormat().label,
-                                    onClick = { runCatching { IncomingMedia.open(context, ch, recent = IncomingMedia.Recent.LIVE) }.onFailure { fail("Can't play this stream. ${dev.asfakul.yumeiro.online.OnlineErrors.friendly(it, "Try another channel.")}") } },
+                                    onClick = { runCatching { IncomingMedia.open(context, ch, recent = IncomingMedia.Recent.LIVE) }.onFailure { fail("Can't play this stream. ${(it.message?.takeIf { m -> m.isNotBlank() } ?: "Try another channel.")}") } },
                                     onAdd = if (editable) null else ({ addTarget = ch }),
                                     onEditIcon = if (editable) ({ editChannel = index to ch }) else null,
                                     onDelete = if (editable) ({
