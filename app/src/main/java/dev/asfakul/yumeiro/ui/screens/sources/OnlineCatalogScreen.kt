@@ -85,10 +85,21 @@ import dev.asfakul.yumeiro.online.OnlineRepository
 import dev.asfakul.yumeiro.online.OnlineRow
 import dev.asfakul.yumeiro.online.OnlineRuntime
 import dev.asfakul.yumeiro.online.OnlineSession
+import dev.asfakul.yumeiro.sources.Bridges
+import dev.asfakul.yumeiro.sources.SourceHub
 import dev.asfakul.yumeiro.sources.UniversalAdd
 import dev.asfakul.yumeiro.ui.components.AppMessages
 import dev.asfakul.yumeiro.ui.components.SubPageHeader
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+
+/** Process-level scope so extension installs survive dialog dismissal and tab switches. */
+internal object SourcesInstallScope {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+}
 
 /**
  * Splits a pasted string that may contain one or more URLs (separated by newlines/spaces or
@@ -184,19 +195,24 @@ internal fun CloudStreamTab(onBrowseProvider: (String?) -> Unit) {
         if (links.isEmpty() || busy) return
         busy = true
         statusError = null
-        scope.launch {
+        val appCtx = context.applicationContext
+        SourcesInstallScope.scope.launch {
             val installed = mutableListOf<String>()
             val failures = mutableListOf<String>()
             for (link in links) {
-                val res = UniversalAdd.add(context.applicationContext, link)
+                val res = UniversalAdd.add(appCtx, link)
                 res.onSuccess { installed += it.message }
-                    .onFailure { failures += OnlineErrors.friendly(it) }
+                    .onFailure { err ->
+                        if (err !is CancellationException && err !is ExtensionReview.Declined) {
+                            failures += OnlineErrors.friendly(err)
+                        }
+                    }
             }
             busy = false
             if (installed.isNotEmpty()) {
                 input = ""
                 AppMessages.show(
-                    context,
+                    appCtx,
                     if (installed.size == 1) installed.first() else "${installed.size} added",
                 )
             }
@@ -445,14 +461,17 @@ fun OnlineCatalogScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snapshot by ExtensionManager.state.collectAsState()
+    val hubState by SourceHub.state.collectAsState()
     val session by OnlineSession.state.collectAsState()
 
     LaunchedEffect(Unit) {
-        OnlineRuntime.init(context.applicationContext)
-        ExtensionManager.ensureLoaded(context.applicationContext)
+        val appCtx = context.applicationContext
+        OnlineRuntime.init(appCtx)
+        Bridges.start(appCtx)
+        ExtensionManager.ensureLoaded(appCtx)
     }
 
-    val providers = remember(snapshot.generation, snapshot.installed, snapshot.runtime) {
+    val providers = remember(snapshot.generation, snapshot.installed, snapshot.runtime, hubState) {
         ExtensionManager.providers()
     }
     var selectedProviderName by remember(initialProvider, providers) {
@@ -573,6 +592,13 @@ fun OnlineCatalogScreen(
                     AppMessages.show(context, "Loading stream...")
                 },
             )
+            return
+        }
+
+        if (providers.isEmpty() && !snapshot.ready) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
             return
         }
 

@@ -70,7 +70,7 @@ internal suspend fun runUniversalAdd(context: android.content.Context, item: Uni
                         if (out.needsSignIn != null) onServer(out)
                         ok += out.message
                     }
-                    .onFailure { e -> errs += OnlineErrors.friendly(e) }
+                    .onFailure { e -> if (e !is kotlinx.coroutines.CancellationException && e !is ExtensionReview.Declined) errs += OnlineErrors.friendly(e) }
             }
             if (ok.isNotEmpty()) AppMessages.show(context, "${ok.size} of ${links.size} added")
             return if (errs.isEmpty()) null else errs.distinct().joinToString("\n")
@@ -90,7 +90,7 @@ internal suspend fun runUniversalAdd(context: android.content.Context, item: Uni
             if (out.needsSignIn != null) onServer(out) else { AppMessages.success(context, out.message); OnlineRepository.clearCaches() }
             null
         },
-        { e -> if (e is ExtensionReview.Declined) null else OnlineErrors.friendly(e) },
+        { e -> if (e is ExtensionReview.Declined || e is kotlinx.coroutines.CancellationException) null else OnlineErrors.friendly(e) },
     )
 }
 
@@ -104,8 +104,9 @@ fun UniversalAddDialog(onDismiss: () -> Unit, onServer: (UniversalAdd.Outcome) -
         hint = ".cs3, repo.json, plugins.json, index.min.json, manifest.json, stremio://, aniyomi://, a GitHub repo or a server",
         confirm = "Add", onDismiss = onDismiss,
     ) { text, done ->
-        scope.launch {
-            val err = runUniversalAdd(context, UniversalAddInbox.Item.Link(text)) { onServer(it) }
+        val appCtx = context.applicationContext
+        SourcesInstallScope.scope.launch {
+            val err = runUniversalAdd(appCtx, UniversalAddInbox.Item.Link(text)) { onServer(it) }
             done(err); if (err == null) onDismiss()
         }
     }
@@ -133,8 +134,9 @@ fun UniversalAddHost() {
         },
         confirmButton = {
             TextButton(onClick = {
+                val appCtx = context.applicationContext
                 UniversalAddInbox.pending.value = null
-                scope.launch { runUniversalAdd(context, current) { out -> AppMessages.show(context, out.message) }?.let { AppMessages.error(context, it) } }
+                SourcesInstallScope.scope.launch { runUniversalAdd(appCtx, current) { out -> AppMessages.show(appCtx, out.message) }?.let { AppMessages.error(appCtx, it) } }
             }, modifier = Modifier.testTag("universal_add_confirm")) { Text("Add") }
         },
         dismissButton = { TextButton(onClick = { UniversalAddInbox.pending.value = null }) { Text("Cancel") } },
