@@ -715,38 +715,27 @@ fun HomeScreen(
                     YuSection("人気", "Most played", "Your top songs and videos", action = "See all", onAction = onNavigateToLibrary)
                 }
                 item(key = "most_row", contentType = "row") {
-                    val songs = played.filterIsInstance<Played.Song>().map { it.track }
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(RowGap), modifier = Modifier.fillMaxWidth().testTag("home_most_played")) {
                         items(played, key = { "most_" + it.key }) { item ->
-                            when (item) {
-                                is Played.Song -> SquareCard(
-                                    item.track.title, plays(item.count, item.track.artist), "home_most_${item.track.id}",
-                                    highlight = selectedTrack?.id == item.track.id, onClick = { onTrackClick(item.track, songs) },
-                                ) { TrackArtwork(artUri = item.track.albumArtUri, key = item.track.id, size = 400.dp, cornerRadius = 0.dp, contentDescription = item.track.album, modifier = Modifier.fillMaxSize()) }
-                                is Played.Video -> {
-                                    val e = item.entry
-                                    SquareCard(e.title, plays(e.count, e.subtitle), "home_most_${e.key}", video = true, onClick = {
-                                        when (e.kind) {
-                                            PlayCounts.Kind.DEVICE -> item.device?.let { onVideoClick(it, listOf(it)) }
-                                            PlayCounts.Kind.ONLINE -> if (e.api != null && e.url != null) onOpenOnlineTitle(OnlineItem(e.title, e.url, e.api, e.thumbnail, e.headers))
-                                            PlayCounts.Kind.YOUTUBE -> YtItem(e.id, "https://www.youtube.com/watch?v=${e.id}", e.title, e.subtitle, thumbnail = e.thumbnail).let { onPlayYouTube(it, listOf(it)) }
-                                        }
-                                    }) {
-                                        // Painted art underneath, so a missing or slow thumbnail never leaves a blank tile.
-                                        TrackArtwork(artUri = null, key = e.key, size = 400.dp, cornerRadius = 0.dp, icon = Icons.Default.Movie, modifier = Modifier.fillMaxSize())
-                                        when (e.kind) {
-                                            PlayCounts.Kind.DEVICE -> AsyncImage(model = dev.asfakul.yumeiro.ui.image.VideoThumb(e.thumbnail.orEmpty()), contentDescription = e.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                            PlayCounts.Kind.ONLINE -> PosterImage(e.thumbnail, e.headers, Modifier.fillMaxSize())
-                                            PlayCounts.Kind.YOUTUBE -> AsyncImage(model = e.thumbnail, contentDescription = e.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                        }
-                                    }
+                            val e = item.entry
+                            SquareCard(e.title, plays(e.count, e.subtitle), "home_most_${e.key}", video = true, onClick = {
+                                when (e.kind) {
+                                    PlayCounts.Kind.DEVICE -> item.device?.let { onVideoClick(it, listOf(it)) }
+                                    PlayCounts.Kind.ONLINE -> if (e.api != null && e.url != null) onOpenOnlineTitle(OnlineItem(e.title, e.url, e.api, e.thumbnail, e.headers))
+                                    PlayCounts.Kind.YOUTUBE -> YtItem(e.id, "https://www.youtube.com/watch?v=${e.id}", e.title, e.subtitle, thumbnail = e.thumbnail).let { onPlayYouTube(it, listOf(it)) }
+                                }
+                            }) {
+                                TrackArtwork(artUri = null, key = e.key, size = 400.dp, cornerRadius = 0.dp, icon = Icons.Default.Movie, modifier = Modifier.fillMaxSize())
+                                when (e.kind) {
+                                    PlayCounts.Kind.DEVICE -> AsyncImage(model = dev.asfakul.yumeiro.ui.image.VideoThumb(e.thumbnail.orEmpty()), contentDescription = e.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                    PlayCounts.Kind.ONLINE -> PosterImage(e.thumbnail, e.headers, Modifier.fillMaxSize())
+                                    PlayCounts.Kind.YOUTUBE -> AsyncImage(model = e.thumbnail, contentDescription = e.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                 }
                             }
                         }
                     }
                 }
             }
-
             // ---- YouTube for you -------------------------------------------------------------------
             if ("yt" !in hidden && ytRelated.isNotEmpty()) {
                 item(key = "yt_header", contentType = "header") {

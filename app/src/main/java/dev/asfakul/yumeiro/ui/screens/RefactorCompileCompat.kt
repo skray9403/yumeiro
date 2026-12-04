@@ -9,8 +9,7 @@ import androidx.compose.runtime.Composable
 import dev.asfakul.yumeiro.ui.tv.LocalTvMode
 
 /** Legacy shell references retained while the video-first shell removes music-only overlays. */
-@Composable
-internal val tvLayout: Boolean get() = LocalTvMode.current
+internal val tvLayout: Boolean @Composable get() = LocalTvMode.current
 
 internal object Icons {
     val Default = androidx.compose.material.icons.Icons.Default
