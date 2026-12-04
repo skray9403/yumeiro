@@ -116,7 +116,7 @@ object PlaybackSession {
     private fun releaseInTwoSteps() {
         val cur = current ?: return
         current = null
-        dev.asfakul.yumeiro.stats.ActivityLog.VideoClock.stop(); dev.asfakul.yumeiro.online.PlayingNow.video(false)
+        dev.asfakul.yumeiro.stats.ActivityLog.VideoClock.stop()
         cur.revoke()
         currentUri = null
         val p = cur.player
@@ -166,7 +166,7 @@ object PlaybackSession {
                 reused++
                 return Lease(key, p, resumed = false).also { current = it }
             }
-            dev.asfakul.yumeiro.stats.ActivityLog.VideoClock.stop(); dev.asfakul.yumeiro.online.PlayingNow.video(false)
+            dev.asfakul.yumeiro.stats.ActivityLog.VideoClock.stop()
             runCatching { p.release() }
             current = null
         }
@@ -205,7 +205,7 @@ object PlaybackSession {
         main.removeCallbacks(releaseLater)
         val cur = current ?: return
         current = null
-        dev.asfakul.yumeiro.stats.ActivityLog.VideoClock.stop(); dev.asfakul.yumeiro.online.PlayingNow.video(false)
+        dev.asfakul.yumeiro.stats.ActivityLog.VideoClock.stop()
         cur.revoke()
         timedRelease(cur.player)
         currentUri = null

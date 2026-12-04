@@ -306,13 +306,13 @@ object AppProxy : ProxySelector(), okhttp3.Authenticator {
                 "couldn't reach the proxy ${cfg.host}:${cfg.port}."
             loginAnswer(m) -> "the proxy wants a login (or the login is wrong)."
             m.contains("SOCKS", true) -> "couldn't reach the proxy ${cfg.host}:${cfg.port}."
-            else -> dev.asfakul.yumeiro.online.OnlineErrors.friendly(e, "no answer")
+            else -> e.message ?: "no answer"
         }
         return when {
             m.contains("407") || m.contains("Proxy Authentication", true) -> "the proxy wants a login (or the login is wrong)."
             e is java.net.UnknownHostException -> "couldn't find the proxy ${cfg.host}."
             e is java.net.ConnectException || e is java.net.SocketTimeoutException || m.contains("SOCKS", true) -> "couldn't reach the proxy ${cfg.host}:${cfg.port}."
-            else -> dev.asfakul.yumeiro.online.OnlineErrors.friendly(e, "no answer")
+            else -> e.message ?: "no answer"
         }
     }
 

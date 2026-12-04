@@ -74,8 +74,6 @@ object PrefsWarmup {
             // R16 (stress 43687396407 StrictMode): the page backdrop checks its photo file, Home
             // reads the bookmarks and downloads JSON files; all three ran on main at first draw.
             runCatching { dev.asfakul.yumeiro.ui.theme.BackdropSettings.init(app) }
-            runCatching { dev.asfakul.yumeiro.online.OnlineBookmarks.ensureLoaded(app) }
-            runCatching { dev.asfakul.yumeiro.online.download.OnlineDownloads.ensureLoaded(app) }
             runCatching { dev.asfakul.yumeiro.network.NetworkSettings.init(app) }
             // G12 X2-2: Home's setup checklist asks for the media and notification permission;
             // the first binder call in a process is uncached, so make it here, not in composition.

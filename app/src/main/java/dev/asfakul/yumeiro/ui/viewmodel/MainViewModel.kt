@@ -37,9 +37,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val repository: MediaRepository = OfflineMediaRepository(application.applicationContext)
     private val _playbackState = MutableStateFlow(PlaybackState())
 
-    private val equalizerManager: dev.asfakul.yumeiro.player.equalizer.EqualizerManager =
-        dev.asfakul.yumeiro.player.equalizer.EqualizerManager.getInstance(application.applicationContext)
-
     /**
      * Playback state enriched with the live library so favourite toggles (and other metadata
      * changes) are reflected immediately in the mini player and Now Playing screen. The player
@@ -66,7 +63,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .map { it.currentPositionMs }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, _playbackState.value.currentPositionMs)
-    val equalizerState: StateFlow<dev.asfakul.yumeiro.player.equalizer.EqualizerState> = equalizerManager.equalizerState
 
     val storageStats: StateFlow<StorageStats> = repository.storageStats
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StorageStats())
@@ -255,8 +251,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         // Round 2, order 5: Home → Jump back in reads online watch history too; it used to load
         // only when a Yumix page opened, so the card was stale until then.
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { dev.asfakul.yumeiro.online.OnlineHistory.ensureLoaded(application) }
-            runCatching { dev.asfakul.yumeiro.youtube.YtHistory.load(application) }
             // G6-QP: the queue Home Continue plays after a process death (file read, so on IO).
             runCatching { dev.asfakul.yumeiro.player.LastPlayed.loadQueue(application) }
         }
@@ -601,30 +595,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.scanDeviceMedia()
         }
-    }
-
-    fun setEqualizerEnabled(enabled: Boolean) {
-        equalizerManager.setEnabled(enabled)
-    }
-
-    fun setEqualizerBandLevel(bandIndex: Short, levelMb: Short) {
-        equalizerManager.setBandLevel(bandIndex, levelMb)
-    }
-
-    fun applyEqualizerPreset(presetName: String) {
-        equalizerManager.applyPreset(presetName)
-    }
-
-    fun setBassBoostStrength(strength: Int) {
-        equalizerManager.setBassBoostStrength(strength)
-    }
-
-    fun setVirtualizerStrength(strength: Int) {
-        equalizerManager.setVirtualizerStrength(strength)
-    }
-
-    fun resetEqualizerToDefault() {
-        equalizerManager.resetToDefault()
     }
 
     override fun onCleared() {

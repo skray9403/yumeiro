@@ -57,15 +57,10 @@ class MTApplication : Application(), ImageLoaderFactory {
             }.getOrDefault(false)
         }
         dev.asfakul.yumeiro.stream.TeraBoxApi.cookieSource = { url -> runCatching { android.webkit.CookieManager.getInstance().getCookie(url) }.getOrNull() }
-        // DW-BOT-1: DiskWala shares open through a Telegram downloader bot once an account is signed in (read when a link resolves, off the main thread).
-        dev.asfakul.yumeiro.stream.StreamResolver.telegramSignedIn = {
-            runCatching { dev.asfakul.yumeiro.FeatureFlags.on(this, dev.asfakul.yumeiro.FeatureFlags.Flag.TELEGRAM_LOGIN) && dev.asfakul.yumeiro.online.telegram.td.TgAccounts.signedInHint(this) }.getOrDefault(false)
-        }
         runCatching { dev.asfakul.yumeiro.notify.AppNotifier.ensureChannels(this) }
         runCatching { dev.asfakul.yumeiro.network.Connectivity.start(this) }
         runCatching { dev.asfakul.yumeiro.player.AudioQuality.init(this) }
         runCatching { dev.asfakul.yumeiro.player.VideoPrefs.init(this) }
-        runCatching { dev.asfakul.yumeiro.player.Anime4kV2.init(this) }
         runCatching { dev.asfakul.yumeiro.stream.TorrentSettings.init(this) }
         // R15: memory / thread breadcrumbs for crash reports, StrictMode in debug builds.
         runCatching { dev.asfakul.yumeiro.diagnostics.MemoryWatch.install(this) }
@@ -74,33 +69,11 @@ class MTApplication : Application(), ImageLoaderFactory {
         // thread before the first frame. None of it is needed to draw the first screen.
         Thread({
             val app = this
-            // Precompile the big pattern tables (release tags, audio languages, source facts, Yumix
-            // feed rules) here so the first list that shows a card never compiles them on the main thread.
             runCatching { dev.asfakul.yumeiro.text.RegexWarmup.run() }
-            // E4: measured extension speeds (prefs read, so here and not on main).
-            runCatching { dev.asfakul.yumeiro.online.ExtensionSpeed.init(app) }
-            // FIND-2: remembered title → source matches (prefs read).
-            runCatching { dev.asfakul.yumeiro.sources.hub.SourceFinder2.init(app) }
-            // TRACK-2: Tracking V2 switch and its queue file (disk read, so here and not on main).
-            runCatching { dev.asfakul.yumeiro.tracking.v2.TrackV2.init(app) }
-            // ADCHAIN-2: the page browser's ad-filter / short-link switches (prefs read, so here and not on main).
-            runCatching { dev.asfakul.yumeiro.online.web.BrowserFilters.start(app) }
-            // R16 (ST-7): build the source-menu icons (Material vectors, the Yumix logo) here, not in
-            // the first composition on main. Icon getters cache what they build; a race only builds twice.
-            runCatching {
-                dev.asfakul.yumeiro.ui.screens.online.videoSourceOptions(0, 0, true)
-                            }
-            // Background work for online videos: new-episode checks and unfinished downloads.
-            runCatching { dev.asfakul.yumeiro.online.NewEpisodesWorker.schedule(app) }
-            // Feed (new extensions / playlists / news) and occasional suggestions (each switchable in Settings).
+            // Feed (new playlists / news) and occasional suggestions (each switchable in Settings).
             runCatching { dev.asfakul.yumeiro.notify.DiscoveryWorker.schedule(app) }
             // Instant notices (FCM): set up Firebase from BuildConfig and sync registration/topics in the background.
             runCatching { dev.asfakul.yumeiro.notify.FcmPush.start(app) }
-            runCatching { dev.asfakul.yumeiro.online.download.OnlineDownloads.resumeQueued(app) }
-            runCatching {
-                dev.asfakul.yumeiro.online.download.OnlineDownloads.cleanup(app)
-                dev.asfakul.yumeiro.online.download.OnlineDownloads.scheduleCleanup(app)
-            }
             runCatching { dev.asfakul.yumeiro.backup.AutoBackupWorker.schedule(app) }
             // Time limits for saved pages and website cookies.
             runCatching { dev.asfakul.yumeiro.cache.DataCache.runJanitor(app) }
@@ -112,15 +85,11 @@ class MTApplication : Application(), ImageLoaderFactory {
         runCatching { dev.asfakul.yumeiro.diagnostics.MemoryWatch.onTrim(this, level) }
         // A closed player kept for its short reopen grace goes at once when memory is tight.
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) runCatching { dev.asfakul.yumeiro.player.PlaybackSession.releaseIfDetached() }
-        // E4 part 2: background feed work steps back to one job for a minute when memory is short (FeedThrottle).
-        // FE-T1: only when the trim is backed by a real shortage (FeedThrottle.confirmed).
-        runCatching { dev.asfakul.yumeiro.online.FeedThrottle.onTrim(this, level) }
     }
 
     override fun onLowMemory() {
         super.onLowMemory()
         runCatching { dev.asfakul.yumeiro.diagnostics.MemoryWatch.onTrim(this, android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE) }
-        dev.asfakul.yumeiro.online.FeedThrottle.memoryLow()
     }
 
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)

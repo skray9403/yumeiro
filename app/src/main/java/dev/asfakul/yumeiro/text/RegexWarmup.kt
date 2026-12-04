@@ -20,11 +20,6 @@ object RegexWarmup {
         if (done) return
         // Each reference forces the object's static initialiser (its Regex constants) to run now.
         listOf<Any>(
-            dev.asfakul.yumeiro.online.ReleaseTags,
-            dev.asfakul.yumeiro.online.AudioLanguages,
-            dev.asfakul.yumeiro.online.SourceFacts,
-            dev.asfakul.yumeiro.online.EpisodeMatcher,
-            dev.asfakul.yumeiro.ui.screens.online.YumixFeed,
             dev.asfakul.yumeiro.stream.LinkHosts,
             dev.asfakul.yumeiro.stream.WebPageExtractor,
             dev.asfakul.yumeiro.ui.components.Kana,
@@ -32,8 +27,6 @@ object RegexWarmup {
         // Every other class that holds a pattern constant (kept complete by RegexGuardTest).
         val loader = RegexWarmup::class.java.classLoader
         for (name in CLASSES) runCatching { Class.forName(name, true, loader) }
-        // A real parse, so lazily built members are ready too.
-        runCatching { dev.asfakul.yumeiro.online.ReleaseTags.parse("Show S01E01 1080p WEB-DL HEVC x265 DDP5.1 Dual Audio") }
         runCatching { dev.asfakul.yumeiro.ui.components.Kana.forTitle("Home") }
         done = true
     }

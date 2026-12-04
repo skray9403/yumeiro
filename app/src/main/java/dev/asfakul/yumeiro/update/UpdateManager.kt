@@ -42,8 +42,7 @@ class UpdateManager private constructor(context: Context) {
     private val client = GitHubReleaseClient(wantTv = { wantsTvEdition() })
 
     /** The TV app, or the phone app on a device that is a TV. */
-    internal fun wantsTvEdition(): Boolean =
-        dev.asfakul.yumeiro.Edition.isTv || runCatching { dev.asfakul.yumeiro.ui.tv.TvMode.detect(app) }.getOrDefault(false)
+    internal fun wantsTvEdition(): Boolean = false
     private val downloadManager = app.getSystemService(DownloadManager::class.java)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -165,7 +164,7 @@ class UpdateManager private constructor(context: Context) {
             } catch (t: Throwable) {
                 // Silent on automatic checks: never bother the user with a popup for a failed check.
                 _state.value = if (userInitiated) {
-                    UpdateState.Failed(dev.asfakul.yumeiro.online.OnlineErrors.friendly(t, "Update check failed."))
+                    UpdateState.Failed(t.message ?: "Update check failed.")
                 } else UpdateState.Idle
             }
         }
@@ -250,7 +249,7 @@ class UpdateManager private constructor(context: Context) {
                 pollDownload(id, release)
             } catch (t: Throwable) {
                 prefs.clearDownload()
-                _state.value = UpdateState.Failed(dev.asfakul.yumeiro.online.OnlineErrors.friendly(t, "Couldn't start the download."), release)
+                _state.value = UpdateState.Failed(t.message ?: "Couldn't start the download.", release)
             }
         }
     }
@@ -381,7 +380,7 @@ class UpdateManager private constructor(context: Context) {
                 UpdateNotifier.cancel(app)
             } catch (t: Throwable) {
                 prefs.pendingUpdatedVersion = null
-                _state.value = UpdateState.Failed(dev.asfakul.yumeiro.online.OnlineErrors.friendly(t, "The update couldn't be installed."), s.release)
+                _state.value = UpdateState.Failed(t.message ?: "The update couldn't be installed.", s.release)
             }
         }
     }

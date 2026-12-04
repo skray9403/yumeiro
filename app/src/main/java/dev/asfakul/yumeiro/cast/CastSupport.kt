@@ -180,7 +180,7 @@ object CastSupport {
             else -> return null
         }
         if (bytes.size > CastSubtitleServer.MAX_BYTES) return null
-        return dev.asfakul.yumeiro.online.subtitles.SubtitleArchive.decode(bytes)
+        return bytes.toString(Charsets.UTF_8)
     }
 
     /** Stops the subtitle server when the cast session ends (added once, at the first play). */

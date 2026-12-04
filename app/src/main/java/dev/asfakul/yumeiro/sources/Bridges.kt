@@ -6,9 +6,8 @@
 package dev.asfakul.yumeiro.sources
 
 import android.content.Context
-import dev.asfakul.yumeiro.sources.tachiyomi.TachiyomiExtensions
 
-/** Starts every non-CloudStream source bridge once per process. */
+/** Starts the Home Servers bridge once per process. */
 object Bridges {
     @Volatile private var started = false
 
@@ -16,14 +15,6 @@ object Bridges {
         if (started) return
         started = true
         val app = context.applicationContext
-        TachiyomiExtensions.start(app)
-        dev.asfakul.yumeiro.sources.stremio.StremioAddons.start(app)
         dev.asfakul.yumeiro.sources.servers.HomeServers.start(app)
-        dev.asfakul.yumeiro.sources.js.JsSources.start(app)
-        dev.asfakul.yumeiro.sources.ecosystem.EcosystemRegistry.start(app)
-        dev.asfakul.yumeiro.sources.drama.YumeiroDrama.start(app)
-        dev.asfakul.yumeiro.sources.classics.YumeiroClassics.start(app)
-        dev.asfakul.yumeiro.sources.anime.YumeiroAnime.start(app) // ANIME-1
-        dev.asfakul.yumeiro.sources.hub.YumeiroHub.startCatalog(app) // E1-A
     }
 }

@@ -253,8 +253,6 @@ object MainThreadWatchdog {
             trace.any { it.className.startsWith("androidx.compose.ui.test.") || it.className.startsWith("androidx.test.") } -> "harness"
             // GATE-1-T11: the main thread answering an accessibility query (TalkBack, or a test reading the screen).
             trace.any { it.className == "android.view.AccessibilityInteractionController" || it.className.startsWith("android.view.AccessibilityInteractionController$") } -> "a11y"
-            // ST-20: a frame from an extension's dex (third-party code posted to our main looper).
-            trace.any { dev.asfakul.yumeiro.online.ExtensionWindowWatch.isExtensionClass(it.className) } -> "extension"
             else -> "app"
         }
     }
