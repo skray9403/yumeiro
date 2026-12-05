@@ -42,6 +42,7 @@ class YumeiroRenderersFactory(context: Context) : DefaultRenderersFactory(contex
 
     init {
         setEnableDecoderFallback(true)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) forceEnableMediaCodecAsynchronousQueueing()
         val selector = if (mode == dev.asfakul.yumeiro.player.VideoPrefs.Decoder.SOFTWARE) SoftwareFirstSelector else MediaCodecSelector.DEFAULT
         // G12: debug-only decoder fault injection (DecoderFaults); release builds never wrap.
         val faults = dev.asfakul.yumeiro.BuildConfig.DEBUG && DecoderFaults.mode != DecoderFaults.Mode.NONE

@@ -91,7 +91,7 @@ fun MTPlayerApp(viewModel: MainViewModel) {
     val appCtx = remember(context) { context.applicationContext }
     LaunchedEffect(Unit) { DownloaderPrefs.init(appCtx) }
 
-    val motion by ThemeSettings.motion.collectAsState()
+    val motion by ThemeSettings.motion.collectAsStateWithLifecycle()
     var activeTab by remember { mutableStateOf(Screen.Home.route) }
     var activeDetailItem by remember { mutableStateOf<OnlineItem?>(null) }
     var pendingSearchQuery by remember { mutableStateOf("") }
@@ -167,7 +167,7 @@ fun MTPlayerApp(viewModel: MainViewModel) {
     val recentVideos by viewModel.recentlyWatchedVideos.collectAsStateWithLifecycle()
     val activePlayingVideo by viewModel.activePlayingVideo.collectAsStateWithLifecycle()
 
-    val pendingMedia by IncomingMedia.pending.collectAsState()
+    val pendingMedia by IncomingMedia.pending.collectAsStateWithLifecycle()
     LaunchedEffect(pendingMedia) {
         val item = pendingMedia ?: return@LaunchedEffect
         IncomingMedia.consume()
@@ -424,8 +424,8 @@ fun MTPlayerApp(viewModel: MainViewModel) {
         }
 
         // Yumeiro v3.5 NectarLink Continuity & Watch-Together listener + incoming offer banner
-        val cinemaPrefs by dev.asfakul.yumeiro.player.CinemaPrefs.state.collectAsState()
-        val nectarState by dev.asfakul.yumeiro.stream.YumeiroNectarBridge.state.collectAsState()
+        val cinemaPrefs by dev.asfakul.yumeiro.player.CinemaPrefs.state.collectAsStateWithLifecycle()
+        val nectarState by dev.asfakul.yumeiro.stream.YumeiroNectarBridge.state.collectAsStateWithLifecycle()
         LaunchedEffect(Unit) { dev.asfakul.yumeiro.player.CinemaPrefs.init(appCtx) }
         LaunchedEffect(cinemaPrefs.nectarLinkEnabled) {
             if (cinemaPrefs.nectarLinkEnabled) dev.asfakul.yumeiro.stream.YumeiroNectarBridge.start(appCtx)

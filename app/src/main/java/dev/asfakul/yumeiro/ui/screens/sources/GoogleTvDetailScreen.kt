@@ -3,6 +3,11 @@
  * Licensed under the GNU General Public License v3.0 or later. See LICENSE and TRADEMARKS.md.
  */
 package dev.asfakul.yumeiro.ui.screens.sources
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.rememberCoroutineScope
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.app.Activity
@@ -67,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import dev.asfakul.yumeiro.online.ExtensionManager
 import dev.asfakul.yumeiro.online.OnlineBookmarks
 import dev.asfakul.yumeiro.online.OnlineDetail
@@ -188,6 +194,14 @@ fun GoogleTvDetailScreen(
     }
 
     var cinemaRatings by remember(item.key) { mutableStateOf(dev.asfakul.yumeiro.online.CinemaRatings.Scores()) }
+    var trailerUrl by remember(item.key) { mutableStateOf<String?>(null) }
+    val syncSnap by dev.asfakul.yumeiro.online.LocalTraktSync.state.collectAsStateWithLifecycle()
+    val detailScope = rememberCoroutineScope()
+    LaunchedEffect(item.key) {
+        dev.asfakul.yumeiro.online.LocalTraktSync.init(context.applicationContext)
+        val isTvGuess = item.type.equals("TvSeries", true) || item.type.equals("Anime", true)
+        trailerUrl = dev.asfakul.yumeiro.online.TmdbTracker.fetchTrailerUrl(context.applicationContext, item.name, isTvGuess)
+    }
     LaunchedEffect(item.key, detail?.name, detail?.year, detail?.imdbId) {
         val titleToLookup = detail?.name?.takeIf { it.isNotBlank() } ?: item.name
         val isSeries = detail?.kind == dev.asfakul.yumeiro.online.OnlineKind.SERIES ||
@@ -463,6 +477,80 @@ fun GoogleTvDetailScreen(
                         }
                     }
 
+                    // Trailer + Mark Watched (Local + GitHub Sync) quick pills
+                    val isTvItem = episodes.isNotEmpty() || item.type.equals("TvSeries", true) || item.type.equals("Anime", true)
+                    val titleWatched = remember(syncSnap.entries, item.name, isTvItem) {
+                        dev.asfakul.yumeiro.online.LocalTraktSync.isWatched(item.name, isTv = isTvItem)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Surface(
+                            onClick = {
+                                val next = !titleWatched
+                                dev.asfakul.yumeiro.online.LocalTraktSync.markWatched(
+                                    context.applicationContext,
+                                    title = item.name,
+                                    isTv = isTvItem,
+                                    posterUrl = detail?.posterUrl ?: item.posterUrl,
+                                    watched = next,
+                                )
+                                AppMessages.info(context, if (next) "Marked as watched" else "Removed watched mark")
+                                if (dev.asfakul.yumeiro.online.LocalTraktSync.state.value.config.let { it.configured && it.autoSync }) {
+                                    detailScope.launch { dev.asfakul.yumeiro.online.LocalTraktSync.syncWithGitHub(context.applicationContext) }
+                                }
+                            },
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (titleWatched) tintPill.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.10f),
+                            modifier = Modifier.weight(1f).height(42.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                Icon(
+                                    imageVector = if (titleWatched) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle,
+                                    contentDescription = null,
+                                    tint = if (titleWatched) tintPill else Color.White,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = if (titleWatched) "Watched" else "Mark watched",
+                                    color = Color.White,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                        if (!trailerUrl.isNullOrBlank()) {
+                            Surface(
+                                onClick = {
+                                    runCatching {
+                                        val i = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(trailerUrl))
+                                        context.startActivity(i)
+                                    }
+                                },
+                                shape = RoundedCornerShape(999.dp),
+                                color = Color.White.copy(alpha = 0.10f),
+                                modifier = Modifier.weight(1f).height(42.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center,
+                                ) {
+                                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Trailer", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                    }
+
                     if (sessionError != null) {
                         Spacer(Modifier.height(10.dp))
                         Surface(
@@ -550,19 +638,37 @@ fun GoogleTvDetailScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
+                            val epCode = dev.asfakul.yumeiro.online.LocalTraktSync.episodeCode(ep.season, ep.episode ?: (idx + 1))
+                            val epWatched = remember(syncSnap.entries, item.name, epCode) {
+                                dev.asfakul.yumeiro.online.LocalTraktSync.isWatched(item.name, isTv = true, epCode = epCode)
+                            }
                             Box(
                                 modifier = Modifier
                                     .size(34.dp)
                                     .clip(CircleShape)
-                                    .background(tintPill.copy(alpha = 0.22f)),
+                                    .background(if (epWatched) tintPill else tintPill.copy(alpha = 0.22f))
+                                    .clickable {
+                                        dev.asfakul.yumeiro.online.LocalTraktSync.markWatched(
+                                            context.applicationContext,
+                                            title = item.name,
+                                            isTv = true,
+                                            posterUrl = detail?.posterUrl ?: item.posterUrl,
+                                            epCode = epCode,
+                                            watched = !epWatched,
+                                        )
+                                    },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(
-                                    text = "${ep.episode ?: (idx + 1)}",
-                                    color = tintPill,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
+                                if (epWatched) {
+                                    Icon(Icons.Filled.Check, contentDescription = "Watched", tint = tintPillInk, modifier = Modifier.size(16.dp))
+                                } else {
+                                    Text(
+                                        text = "${ep.episode ?: (idx + 1)}",
+                                        color = tintPill,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(

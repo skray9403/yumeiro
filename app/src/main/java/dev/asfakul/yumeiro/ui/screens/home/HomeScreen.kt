@@ -4,6 +4,12 @@
  */
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 package dev.asfakul.yumeiro.ui.screens.home
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import dev.asfakul.yumeiro.online.LocalTraktSync
+import dev.asfakul.yumeiro.online.TmdbTracker
+import dev.asfakul.yumeiro.online.HomeFeedCache
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.app.Activity
@@ -68,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import dev.asfakul.yumeiro.data.model.AudioTrack
 import dev.asfakul.yumeiro.data.model.StorageStats
 import dev.asfakul.yumeiro.data.model.VideoItem
@@ -162,8 +169,9 @@ fun HomeScreen(
     val bookmarks by OnlineBookmarks.items.collectAsStateWithLifecycle()
     val history by OnlineHistory.entries.collectAsStateWithLifecycle()
 
-    var onlineRows by remember { mutableStateOf<List<OnlineRow>>(emptyList()) }
+    var onlineRows by remember { mutableStateOf(HomeFeedCache.load(appCtx)) }
     var loadingFeed by remember { mutableStateOf(false) }
+    var airingDrops by remember { mutableStateOf<List<TmdbTracker.AiringDrop>>(emptyList()) }
     val taste by TasteProfileStore.state.collectAsStateWithLifecycle()
     var selectedFilter by remember { mutableStateOf(DiscoveryEngine.HomeFilter.ALL) }
     var filteredItems by remember { mutableStateOf<List<OnlineItem>>(emptyList()) }
@@ -177,7 +185,9 @@ fun HomeScreen(
         ExtensionManager.ensureLoaded(appCtx)
         TasteProfileStore.init(appCtx)
         DiscoveryEngine.init(appCtx)
+        LocalTraktSync.init(appCtx)
         publicDomainClassics = DiscoveryEngine.fetchPublicDomainClassics()
+        airingDrops = TmdbTracker.fetchAiringDrops(appCtx)
     }
 
     LaunchedEffect(selectedFilter) {
@@ -383,12 +393,56 @@ fun HomeScreen(
                                             .background(rememberArtBrush(entry.key)),
                                     ) {
                                         if (!entry.posterUrl.isNullOrBlank()) {
+                                            val cwReq = remember(entry.posterUrl) {
+                                                ImageRequest.Builder(appCtx)
+                                                    .data(entry.posterUrl)
+                                                    .size(640, 400)
+                                                    .crossfade(false)
+                                                    .build()
+                                            }
                                             AsyncImage(
-                                                model = entry.posterUrl,
+                                                model = cwReq,
                                                 contentDescription = entry.name,
                                                 contentScale = ContentScale.Crop,
                                                 modifier = Modifier.fillMaxSize(),
                                             )
+                                        }
+                                        var showCwMenu by remember(entry.key) { mutableStateOf(false) }
+                                        Box(modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)) {
+                                            Surface(
+                                                onClick = { showCwMenu = true },
+                                                shape = CircleShape,
+                                                color = Color(0xAA0D0F14),
+                                                modifier = Modifier.size(26.dp),
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(Icons.Filled.MoreVert, contentDescription = "Options", tint = Color.White, modifier = Modifier.size(15.dp))
+                                                }
+                                            }
+                                            DropdownMenu(expanded = showCwMenu, onDismissRequest = { showCwMenu = false }) {
+                                                DropdownMenuItem(
+                                                    text = { Text("Mark as watched") },
+                                                    onClick = {
+                                                        showCwMenu = false
+                                                        LocalTraktSync.markWatched(
+                                                            appCtx,
+                                                            title = entry.name,
+                                                            isTv = !entry.episodeData.isNullOrBlank(),
+                                                            posterUrl = entry.posterUrl,
+                                                            epCode = entry.episodeLabel,
+                                                            watched = true,
+                                                        )
+                                                        OnlineHistory.remove(appCtx, entry.api, entry.url)
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text("Remove from row") },
+                                                    onClick = {
+                                                        showCwMenu = false
+                                                        OnlineHistory.remove(appCtx, entry.api, entry.url)
+                                                    },
+                                                )
+                                            }
                                         }
                                         val remMin = ((entry.durationMs - entry.positionMs) / 60_000L).coerceAtLeast(0L)
                                         Surface(
@@ -602,8 +656,16 @@ private fun GoogleTvHeroCarousel(
                 // Full-bleed edge-to-edge poster/backdrop (top, left, right)
                 Box(modifier = Modifier.fillMaxSize().background(rememberArtBrush(item.key)))
                 if (!resolvedHeroImg.isNullOrBlank()) {
+                    val heroAppCtx = LocalContext.current.applicationContext
+                    val heroReq = remember(resolvedHeroImg) {
+                        ImageRequest.Builder(heroAppCtx)
+                            .data(resolvedHeroImg)
+                            .size(1080, 720)
+                            .crossfade(false)
+                            .build()
+                    }
                     AsyncImage(
-                        model = resolvedHeroImg,
+                        model = heroReq,
                         contentDescription = item.name,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
@@ -800,8 +862,16 @@ private fun GoogleTvPosterCard(
                 .background(rememberArtBrush(item.key)),
         ) {
             if (!resolvedPoster.isNullOrBlank()) {
+                val cardAppCtx = LocalContext.current.applicationContext
+                val posterReq = remember(resolvedPoster) {
+                    ImageRequest.Builder(cardAppCtx)
+                        .data(resolvedPoster)
+                        .size(360, 540)
+                        .crossfade(false)
+                        .build()
+                }
                 AsyncImage(
-                    model = resolvedPoster,
+                    model = posterReq,
                     contentDescription = item.name,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),

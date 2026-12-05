@@ -4,6 +4,7 @@
  * Do not remove or alter this notice.
  */
 package dev.asfakul.yumeiro.ui.screens.settings
+import androidx.compose.material3.OutlinedButton
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.BackEventCompat
@@ -894,6 +895,53 @@ private fun SettingsCategoryPage(
                                         dev.asfakul.yumeiro.online.DiscoveryEngine.saveConfig(appCtx, traktId, traktTok, tmdbKey)
                                         dev.asfakul.yumeiro.ui.components.AppMessages.info(appCtx, "Trakt & TMDB settings saved")
                                     }) { Text("Save keys") }
+                                }
+                            }
+                        }
+                    }
+                    item("github_watch_sync") {
+                        val appCtx = context.applicationContext
+                        val syncSnap by dev.asfakul.yumeiro.online.LocalTraktSync.state.collectAsStateWithLifecycle()
+                        val scope = rememberCoroutineScope()
+                        var ghToken by remember(syncSnap.config.githubToken) { mutableStateOf(syncSnap.config.githubToken) }
+                        var ghGistId by remember(syncSnap.config.gistId) { mutableStateOf(syncSnap.config.gistId) }
+                        var ghAuto by remember(syncSnap.config.autoSync) { mutableStateOf(syncSnap.config.autoSync) }
+                        LaunchedEffect(Unit) { dev.asfakul.yumeiro.online.LocalTraktSync.init(appCtx) }
+                        SettingsCard {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Private GitHub Watch Sync", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(
+                                    if (syncSnap.config.lastSyncNote.isNotBlank()) syncSnap.config.lastSyncNote
+                                    else "${syncSnap.entries.size} tracked locally. Paste a GitHub token (gist scope) to sync watched checkmarks & resume positions privately across devices.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                OutlinedTextField(value = ghToken, onValueChange = { ghToken = it }, singleLine = true, label = { Text("GitHub Personal Access Token (gist scope)") }, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(value = ghGistId, onValueChange = { ghGistId = it }, singleLine = true, label = { Text("Private Gist ID (optional — auto-created)") }, modifier = Modifier.fillMaxWidth())
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text("Auto-sync on watch updates", style = MaterialTheme.typography.bodyMedium)
+                                    Switch(checked = ghAuto, onCheckedChange = { ghAuto = it })
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), modifier = Modifier.fillMaxWidth()) {
+                                    OutlinedButton(onClick = {
+                                        dev.asfakul.yumeiro.online.LocalTraktSync.saveConfig(appCtx, ghToken, ghGistId, ghAuto)
+                                        dev.asfakul.yumeiro.ui.components.AppMessages.info(appCtx, "GitHub sync settings saved")
+                                    }) { Text("Save") }
+                                    Button(
+                                        enabled = !syncSnap.syncing,
+                                        onClick = {
+                                            dev.asfakul.yumeiro.online.LocalTraktSync.saveConfig(appCtx, ghToken, ghGistId, ghAuto)
+                                            scope.launch {
+                                                val res = dev.asfakul.yumeiro.online.LocalTraktSync.syncWithGitHub(appCtx)
+                                                res.onSuccess { dev.asfakul.yumeiro.ui.components.AppMessages.info(appCtx, it) }
+                                                    .onFailure { dev.asfakul.yumeiro.ui.components.AppMessages.error(appCtx, it.message ?: "Sync failed") }
+                                            }
+                                        },
+                                    ) { Text(if (syncSnap.syncing) "Syncing…" else "Sync now") }
                                 }
                             }
                         }

@@ -5,6 +5,7 @@
  * Do not remove or alter this notice.
  */
 package dev.asfakul.yumeiro.ui.screens.video
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.foundation.layout.widthIn
@@ -229,8 +230,8 @@ fun VideoPlayerTopBar(
         // R17: the buttons that fit, in the user's order, then More (the rest + sleep timer).
         // Before, this row scrolled sideways with no hint, so on a portrait phone Speed, PiP, Info
         // and Lock were off-screen (Group 3 proposal). See TopBarFit.
-        val order by dev.asfakul.yumeiro.player.VideoPrefs.controls.collectAsState()
-        val hidden by dev.asfakul.yumeiro.player.VideoPrefs.hidden.collectAsState()
+        val order by dev.asfakul.yumeiro.player.VideoPrefs.controls.collectAsStateWithLifecycle()
+        val hidden by dev.asfakul.yumeiro.player.VideoPrefs.hidden.collectAsStateWithLifecycle()
         val visible = remember(order, hidden, qualityLabel != null, isPipSupported) {
             order.filter { c ->
                 c !in hidden &&
@@ -245,7 +246,7 @@ fun VideoPlayerTopBar(
             val fit = TopBarFit.split(visible, maxWidth.value, qualityLabel)
             // OWN-19: the full-screen bar keeps only the main buttons; the docked bar is already small.
             // PC-1: how many stay on the bar is the user's (Settings > Video player > Player controls), default 3.
-            val barCount by dev.asfakul.yumeiro.player.VideoPrefs.barCount.collectAsState()
+            val barCount by dev.asfakul.yumeiro.player.VideoPrefs.barCount.collectAsStateWithLifecycle()
             val split = if (!compact && dev.asfakul.yumeiro.FeatureFlags.isOn(dev.asfakul.yumeiro.FeatureFlags.Flag.PLAYER_ESSENTIALS)) TopBarFit.essentials(fit, barCount) else fit
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -902,7 +903,7 @@ fun VideoPlayerCenterControls(
         verticalAlignment = Alignment.CenterVertically
     ) {
         // PC-1 (owner list 11): each of these can be switched off in Settings > Video player.
-        val off by dev.asfakul.yumeiro.player.VideoPrefs.extrasOff.collectAsState()
+        val off by dev.asfakul.yumeiro.player.VideoPrefs.extrasOff.collectAsStateWithLifecycle()
         val skips = !compact && dev.asfakul.yumeiro.player.VideoPrefs.Extra.PREV_NEXT !in off
         val seeks = dev.asfakul.yumeiro.player.VideoPrefs.Extra.SEEK !in off
         if (skips) CenterRoundButton(Icons.Default.SkipPrevious, "Previous video", onPrevious, "video_previous_btn", 46, 28, enabledLook = hasPrevious)
@@ -1039,7 +1040,7 @@ fun VideoPlayerBottomBar(
 ) {
     // PC-1 (owner list 11): the full-screen player's button can be switched off; the docked player keeps it,
     // it is the only way up to full screen there.
-    val extrasOff by dev.asfakul.yumeiro.player.VideoPrefs.extrasOff.collectAsState()
+    val extrasOff by dev.asfakul.yumeiro.player.VideoPrefs.extrasOff.collectAsStateWithLifecycle()
     @Suppress("NAME_SHADOWING")
     val showFullscreenButton = showFullscreenButton && (compact || dev.asfakul.yumeiro.player.VideoPrefs.Extra.FULLSCREEN !in extrasOff)
     if (compact) {

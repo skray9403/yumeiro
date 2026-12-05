@@ -3,6 +3,7 @@
  * Licensed under the GNU General Public License v3.0 or later. See LICENSE and TRADEMARKS.md.
  */
 package dev.asfakul.yumeiro.ui.screens.library
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -101,10 +102,10 @@ fun YumeiroWatchlistScreen(
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 14 }
     }
 
-    val bookmarks by OnlineBookmarks.items.collectAsState()
-    val history by OnlineHistory.entries.collectAsState()
-    val downloaderPkg by DownloaderPrefs.selectedPkg.collectAsState()
-    val lbState by LetterboxdSync.state.collectAsState()
+    val bookmarks by OnlineBookmarks.items.collectAsStateWithLifecycle()
+    val history by OnlineHistory.entries.collectAsStateWithLifecycle()
+    val downloaderPkg by DownloaderPrefs.selectedPkg.collectAsStateWithLifecycle()
+    val lbState by LetterboxdSync.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     var activeTab by remember { mutableIntStateOf(0) } // 0 = Watchlist, 1 = Up Next, 2 = Downloader

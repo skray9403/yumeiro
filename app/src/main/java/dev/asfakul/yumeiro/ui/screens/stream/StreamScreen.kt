@@ -4,6 +4,7 @@
  * Do not remove or alter this notice.
  */
 package dev.asfakul.yumeiro.ui.screens.stream
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import dev.asfakul.yumeiro.ui.theme.GlassFill
 import android.net.Uri
@@ -148,13 +149,13 @@ fun StreamScreen(
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     remember(context) { StreamRepository.init(context); StreamRepository }
-    val history by StreamRepository.history.collectAsState()
-    val liveRecent by StreamRepository.liveHistory.collectAsState()
-    val channels by StreamRepository.playlist.collectAsState()
-    val playlistName by StreamRepository.playlistName.collectAsState()
-    val openPlaylistId by StreamRepository.playlistId.collectAsState()
-    val playlists by PlaylistStore.playlists.collectAsState()
-    val lastSync by PlaylistStore.lastSync.collectAsState()
+    val history by StreamRepository.history.collectAsStateWithLifecycle()
+    val liveRecent by StreamRepository.liveHistory.collectAsStateWithLifecycle()
+    val channels by StreamRepository.playlist.collectAsStateWithLifecycle()
+    val playlistName by StreamRepository.playlistName.collectAsStateWithLifecycle()
+    val openPlaylistId by StreamRepository.playlistId.collectAsStateWithLifecycle()
+    val playlists by PlaylistStore.playlists.collectAsStateWithLifecycle()
+    val lastSync by PlaylistStore.lastSync.collectAsStateWithLifecycle()
     val listState = dev.asfakul.yumeiro.ui.components.ScrollMemory.list("stream")
     LaunchedEffect(Unit) {
         runCatching { PlaylistStore.init(context.applicationContext) }
@@ -358,7 +359,7 @@ fun StreamScreen(
     var toolsOpen by rememberSaveable { mutableStateOf(false) }
     var playlistQuery by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(Unit) { PinnedPlaylists.init(app) }
-    val pinIds by PinnedPlaylists.pins.collectAsState()
+    val pinIds by PinnedPlaylists.pins.collectAsStateWithLifecycle()
     // R15 Phase 3 (ADR-008): the channel lists live for the process (LiveTvMemory), and loads run
     // in FeedScope. They were `remember {}` state: coming back to Live TV reloaded every playlist
     // (the list emptied, then refilled from the cache under the user's finger) and a load cut off

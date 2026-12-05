@@ -38,13 +38,18 @@ class AotDownloadService : Service() {
         const val ACTION_TOGGLE_PAUSE = "dev.asfakul.yumeiro.action.AOT_TOGGLE_PAUSE"
         const val ACTION_CANCEL = "dev.asfakul.yumeiro.action.AOT_CANCEL"
 
+        @Volatile private var running = false
+
         fun ensureRunning(context: Context) {
-            if (!AotStreamEngine.state.value.active) return
+            if (!AotStreamEngine.state.value.active || running) return
+            running = true
             val i = Intent(context.applicationContext, AotDownloadService::class.java).setAction(ACTION_START)
             runCatching { ContextCompat.startForegroundService(context.applicationContext, i) }
+                .onFailure { running = false }
         }
 
         fun stopService(context: Context) {
+            running = false
             runCatching {
                 context.applicationContext.stopService(Intent(context.applicationContext, AotDownloadService::class.java))
             }
@@ -133,6 +138,7 @@ class AotDownloadService : Service() {
     }
 
     override fun onDestroy() {
+        running = false
         watchJob?.cancel()
         scope.cancel()
         super.onDestroy()

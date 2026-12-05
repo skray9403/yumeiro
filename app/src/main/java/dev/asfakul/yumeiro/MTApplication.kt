@@ -74,6 +74,8 @@ class MTApplication : Application(), ImageLoaderFactory {
             // Feed (new playlists / news) and occasional suggestions (each switchable in Settings).
             // Instant notices (FCM): set up Firebase from BuildConfig and sync registration/topics in the background.
             runCatching { dev.asfakul.yumeiro.backup.AutoBackupWorker.schedule(app) }
+            runCatching { dev.asfakul.yumeiro.online.LocalTraktSync.init(app) }
+            runCatching { dev.asfakul.yumeiro.online.TmdbTracker.scheduleDailyEpisodeCheck(app) }
             // Time limits for saved pages and website cookies.
             runCatching { dev.asfakul.yumeiro.cache.DataCache.runJanitor(app) }
         }, "yu-startup").apply { priority = Thread.NORM_PRIORITY - 1 }.start()

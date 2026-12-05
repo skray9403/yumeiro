@@ -163,6 +163,18 @@ object OnlineHistory {
         )
         _entries.value = (if (finishedMovie) emptyList() else listOf(entry)) + _entries.value.filterNot { it.key == entry.key }.take(MAX_TITLES - 1)
         _version.value++
+        runCatching {
+            val epCode = episode?.let { LocalTraktSync.episodeCode(it.season, it.episode) }
+            LocalTraktSync.recordProgress(
+                context = context,
+                title = detail.name,
+                isTv = episode != null || detail.episodes.isNotEmpty(),
+                posterUrl = detail.posterUrl,
+                epCode = epCode,
+                positionMs = positionMs,
+                durationMs = durationMs,
+            )
+        }
         save()
     }
 
