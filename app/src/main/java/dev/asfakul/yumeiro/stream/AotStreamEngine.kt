@@ -24,21 +24,22 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
 /**
  * Ahead-of-Time (AOT) Streaming Engine.
  *
- * Downloads progressive video chunks sequentially ahead of playback directly into
- * [StreamCache]'s Media3 SimpleCache so ExoPlayer's CacheDataSource plays straight
- * from the local disk buffer with zero network stalls. Supports instant pause,
- * resume, and stop from the vertical player watch deck.
+ * Probes the real file size via Range: bytes=0-0 (Content-Range), then downloads progressive
+ * chunks sequentially ahead of playback directly into [StreamCache]'s Media3 SimpleCache
+ * using a sliding ahead-of-playhead window so huge 4K files (>1 GB) never evict the current
+ * playback position.
  */
 @OptIn(UnstableApi::class)
 object AotStreamEngine {
     private const val TAG = "AotStreamEngine"
-    private const val CHUNK_BYTES = 2L * 1024L * 1024L // 2 MB sequential steps
-    private const val MAX_AOT_BYTES = 900L * 1024L * 1024L // Stay safely under 1 GB SimpleCache cap
+    private const val CHUNK_BYTES = 4L * 1024L * 1024L // 4 MB sequential steps
+    private const val AHEAD_WINDOW_BYTES = 320L * 1024L * 1024L // Stay up to 320 MB ahead of playhead
 
     data class State(
         val active: Boolean = false,
@@ -47,8 +48,13 @@ object AotStreamEngine {
         val cachedBytes: Long = 0L,
         val totalBytes: Long = 0L,
         val percent: Int = 0,
+        val lastProgressAtMs: Long = 0L,
         val error: String? = null,
-    )
+    ) {
+        val cachedMb: Int get() = (cachedBytes / (1024L * 1024L)).toInt()
+        val isActivelyFlowing: Boolean
+            get() = active && !paused && error == null && (System.currentTimeMillis() - lastProgressAtMs) < 6_000L
+    }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow(State())
@@ -57,6 +63,7 @@ object AotStreamEngine {
     @Volatile private var job: Job? = null
     @Volatile private var pausedFlag: Boolean = false
     @Volatile private var activeWriter: CacheWriter? = null
+    @Volatile private var estimatedPlayheadByte: Long = 0L
 
     private val httpClient by lazy {
         OkHttpClient.Builder()
@@ -71,10 +78,41 @@ object AotStreamEngine {
         return s.active && !url.isNullOrBlank() && s.url == url
     }
 
+    /** Called periodically by VideoPlayerModal so the sliding AOT window tracks the user's playhead. */
+    fun updatePlaybackProgress(positionMs: Long, durationMs: Long) {
+        val total = _state.value.totalBytes
+        if (total > 0L && durationMs > 0L && positionMs >= 0L) {
+            val ratio = (positionMs.toDouble() / durationMs.toDouble()).coerceIn(0.0, 1.0)
+            estimatedPlayheadByte = (total * ratio).toLong()
+        }
+    }
+
+    private fun probeTotalBytes(url: String, headers: Map<String, String>): Long = runCatching {
+        val rb = Request.Builder()
+            .url(url)
+            .header("Range", "bytes=0-0")
+        headers.forEach { (k, v) ->
+            if (k.isNotBlank() && v.isNotBlank() && !k.equals("Range", true)) {
+                rb.header(k, v)
+            }
+        }
+        httpClient.newCall(rb.build()).execute().use { resp ->
+            // Prefer Content-Range: bytes 0-0/8772470784
+            val cr = resp.header("Content-Range")
+            val fromRange = cr?.substringAfter('/', "")?.trim()?.toLongOrNull()
+            if (fromRange != null && fromRange > 0L) return@use fromRange
+            // Fallback: Content-Length on 200 OK
+            if (resp.code == 200) {
+                resp.header("Content-Length")?.toLongOrNull()?.takeIf { it > 0L } ?: -1L
+            } else {
+                -1L
+            }
+        }
+    }.getOrDefault(-1L)
+
     fun start(context: Context, url: String, headers: Map<String, String> = emptyMap()) {
         if (!url.startsWith("http://") && !url.startsWith("https://")) return
         val lower = url.lowercase()
-        // Manifests (HLS/DASH) are adaptive and bypass SimpleCache in StreamCache; AOT targets progressive streams.
         if (lower.contains(".m3u8") || lower.contains(".mpd") || lower.contains("playlist")) {
             stop()
             return
@@ -86,10 +124,22 @@ object AotStreamEngine {
         stop()
         val cache = StreamCache.get(context.applicationContext) ?: return
         pausedFlag = false
-        _state.value = State(active = true, paused = false, url = url, percent = 0)
+        estimatedPlayheadByte = 0L
+        _state.value = State(
+            active = true,
+            paused = false,
+            url = url,
+            percent = 0,
+            lastProgressAtMs = System.currentTimeMillis(),
+        )
 
         job = scope.launch {
             try {
+                val knownTotal = probeTotalBytes(url, headers)
+                if (knownTotal > 0L) {
+                    _state.value = _state.value.copy(totalBytes = knownTotal)
+                }
+
                 val upstreamFactory = OkHttpDataSource.Factory(httpClient).apply {
                     if (headers.isNotEmpty()) setDefaultRequestProperties(headers)
                 }
@@ -100,38 +150,49 @@ object AotStreamEngine {
                     .createDataSource()
 
                 var offset = 0L
-                var knownTotal = -1L
-
-                while (isActive && offset < MAX_AOT_BYTES) {
+                while (isActive) {
                     while (isActive && pausedFlag) {
                         delay(250L)
                     }
                     if (!isActive) break
 
+                    // If the user seeked far ahead, jump the AOT frontier to the playhead
+                    val playByte = estimatedPlayheadByte
+                    if (playByte > offset + CHUNK_BYTES) {
+                        offset = (playByte / CHUNK_BYTES) * CHUNK_BYTES
+                    }
+
+                    // Sliding window cap: don't download >320 MB ahead of playhead (protects 1 GB LRU cache from evicting playhead)
+                    while (isActive && !pausedFlag && (offset - estimatedPlayheadByte) >= AHEAD_WINDOW_BYTES) {
+                        delay(500L)
+                    }
+                    if (!isActive) break
+
+                    val remaining = if (knownTotal > 0L) (knownTotal - offset).coerceAtLeast(0L) else CHUNK_BYTES
+                    if (knownTotal > 0L && remaining <= 0L) {
+                        _state.value = _state.value.copy(
+                            cachedBytes = knownTotal,
+                            totalBytes = knownTotal,
+                            percent = 100,
+                            lastProgressAtMs = System.currentTimeMillis(),
+                        )
+                        break
+                    }
+                    val stepLen = remaining.coerceAtMost(CHUNK_BYTES)
                     val spec = DataSpec.Builder()
                         .setUri(Uri.parse(url))
                         .setPosition(offset)
-                        .setLength(CHUNK_BYTES)
+                        .setLength(stepLen)
                         .build()
 
-                    var chunkTotal = knownTotal
                     val writer = CacheWriter(
                         cacheDataSource,
                         spec,
                         null,
-                    ) { requestLength, bytesCached, _ ->
-                        val effectiveTotal = when {
-                            requestLength > 0L && offset == 0L -> requestLength
-                            chunkTotal > 0L -> chunkTotal
-                            else -> MAX_AOT_BYTES
-                        }
-                        if (requestLength > 0L && offset == 0L) {
-                            knownTotal = requestLength
-                            chunkTotal = requestLength
-                        }
-                        val totalCachedNow = (offset + bytesCached).coerceAtMost(effectiveTotal)
-                        val pct = if (effectiveTotal > 0L) {
-                            ((totalCachedNow * 100L) / effectiveTotal).toInt().coerceIn(0, 100)
+                    ) { _, bytesCached, _ ->
+                        val totalCachedNow = offset + bytesCached
+                        val pct = if (knownTotal > 0L) {
+                            ((totalCachedNow * 100L) / knownTotal).toInt().coerceIn(0, 100)
                         } else {
                             0
                         }
@@ -139,6 +200,7 @@ object AotStreamEngine {
                             cachedBytes = totalCachedNow,
                             totalBytes = if (knownTotal > 0L) knownTotal else 0L,
                             percent = pct,
+                            lastProgressAtMs = System.currentTimeMillis(),
                         )
                     }
                     activeWriter = writer
@@ -153,16 +215,7 @@ object AotStreamEngine {
                         activeWriter = null
                     }
 
-                    offset += CHUNK_BYTES
-                    if (knownTotal > 0L && offset >= knownTotal) {
-                        _state.value = _state.value.copy(
-                            cachedBytes = knownTotal,
-                            totalBytes = knownTotal,
-                            percent = 100,
-                        )
-                        break
-                    }
-                    // Yield briefly so ExoPlayer's own reads always win bandwidth/disk I/O
+                    offset += stepLen
                     delay(40L)
                 }
             } catch (t: Throwable) {
@@ -181,7 +234,7 @@ object AotStreamEngine {
     fun resume() {
         if (!_state.value.active) return
         pausedFlag = false
-        _state.value = _state.value.copy(paused = false)
+        _state.value = _state.value.copy(paused = false, lastProgressAtMs = System.currentTimeMillis())
     }
 
     fun togglePause() {
@@ -190,6 +243,7 @@ object AotStreamEngine {
 
     fun stop() {
         pausedFlag = false
+        estimatedPlayheadByte = 0L
         runCatching { activeWriter?.cancel() }
         activeWriter = null
         job?.cancel()

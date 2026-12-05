@@ -1716,12 +1716,18 @@ private fun VideoPlayerModalContent(
     val docked = watchPage != null && !isFullscreen && !hideChrome && !isLandscapeNow
     // The user's own theme (Settings → Appearance) for everything that is not drawn over video.
     val appPalette = dev.asfakul.yumeiro.ui.theme.LocalAppPalette.current ?: dev.asfakul.yumeiro.ui.theme.LocalMtPalette.current
-    // 8-second silent-stall watchdog: auto-failover to next mirror if stream stalls silently in BUFFERING.
+    // Keep AOT sliding window aligned with the user's current playback position
+    LaunchedEffect(currentPositionMs, durationMs) {
+        dev.asfakul.yumeiro.stream.AotStreamEngine.updatePlaybackProgress(currentPositionMs, durationMs)
+    }
+    // 8-second silent-stall watchdog: auto-failover to next mirror if stream stalls silently in BUFFERING
+    // (skipped while AOT is actively downloading bytes for the current mirror).
     LaunchedEffect(video.id, isBuffering, playerError, isEnded) {
         if (isBuffering && onFatalError != null && playerError == null && !isEnded) {
             val startPos = exoPlayer.currentPosition
             kotlinx.coroutines.delay(8_000L)
-            if (exoPlayer.playbackState == Player.STATE_BUFFERING && exoPlayer.currentPosition == startPos) {
+            val aotFlowing = dev.asfakul.yumeiro.stream.AotStreamEngine.state.value.isActivelyFlowing
+            if (!aotFlowing && exoPlayer.playbackState == Player.STATE_BUFFERING && exoPlayer.currentPosition == startPos) {
                 onFatalError(startPos.coerceAtLeast(video.playbackPositionMs))
             }
         }

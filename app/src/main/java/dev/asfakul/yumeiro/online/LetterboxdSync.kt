@@ -47,12 +47,20 @@ object LetterboxdSync {
             .build()
     }
 
+    // Matches both Letterboxd's 2026 React LazyPoster (<li class="griditem"> / <div class="react-component" data-component-class="LazyPoster">)
+    // and legacy <li class="poster-container"> markup.
     private val FILM_CONTAINER_RX = Regex(
-        """<li[^>]*class="[^"]*poster-container[^"]*"[^>]*>(.*?)</li>""",
+        """<li[^>]*class="[^"]*(?:griditem|poster-container)[^"]*"[^>]*>(.*?)</li>""",
+        setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
+    )
+    private val REACT_POSTER_RX = Regex(
+        """<div[^>]*data-component-class="LazyPoster"[^>]*>""",
         setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
     )
     private val DATA_ATTR_FILM_NAME = Regex("""data-film-name="([^"]+)"""")
     private val DATA_ATTR_ITEM_NAME = Regex("""data-item-name="([^"]+)"""")
+    private val DATA_ATTR_ITEM_SLUG = Regex("""data-item-slug="([^"]+)"""")
+    private val DATA_ATTR_ITEM_LINK = Regex("""data-item-link="/film/([^/"]+)/?"""")
     private val DATA_ATTR_SLUG = Regex("""data-film-slug="([^"]+)"""")
     private val DATA_ATTR_TARGET = Regex("""data-target-link="/film/([^/"]+)/?"""")
     private val IMG_ALT_RX = Regex("""<img[^>]*alt="([^"]+)"""")
@@ -132,20 +140,30 @@ object LetterboxdSync {
 
     internal fun parseWatchlistHtml(html: String): List<ParsedFilm> {
         val out = LinkedHashMap<String, ParsedFilm>()
-        for (match in FILM_CONTAINER_RX.findAll(html)) {
-            val block = match.groupValues[1]
-            val slug = DATA_ATTR_SLUG.find(block)?.groupValues?.get(1)
+        fun extractBlock(block: String) {
+            val slug = DATA_ATTR_ITEM_SLUG.find(block)?.groupValues?.get(1)
+                ?: DATA_ATTR_ITEM_LINK.find(block)?.groupValues?.get(1)
+                ?: DATA_ATTR_SLUG.find(block)?.groupValues?.get(1)
                 ?: DATA_ATTR_TARGET.find(block)?.groupValues?.get(1)
-                ?: continue
-            val rawName = DATA_ATTR_FILM_NAME.find(block)?.groupValues?.get(1)
-                ?: DATA_ATTR_ITEM_NAME.find(block)?.groupValues?.get(1)
+                ?: return
+            val rawName = DATA_ATTR_ITEM_NAME.find(block)?.groupValues?.get(1)
+                ?: DATA_ATTR_FILM_NAME.find(block)?.groupValues?.get(1)
                 ?: IMG_ALT_RX.find(block)?.groupValues?.get(1)
                 ?: slug.replace('-', ' ').replaceFirstChar { it.uppercase() }
-            val title = unescapeHtml(rawName)
-            if (title.isBlank()) continue
+            // Strip trailing "(2024)" year suffix from data-item-name for cleaner search matching
+            val title = unescapeHtml(rawName).replace(Regex("""\s*\(\d{4}\)$"""), "").trim()
+            if (title.isBlank()) return
             val poster = IMG_SRC_RX.find(block)?.groupValues?.get(1)
                 ?.takeIf { !it.contains("empty-poster", ignoreCase = true) }
             out.putIfAbsent(slug, ParsedFilm(title = title, slug = slug, posterUrl = poster))
+        }
+        for (match in FILM_CONTAINER_RX.findAll(html)) {
+            extractBlock(match.groupValues[1])
+        }
+        if (out.isEmpty()) {
+            for (match in REACT_POSTER_RX.findAll(html)) {
+                extractBlock(match.value)
+            }
         }
         return out.values.toList()
     }

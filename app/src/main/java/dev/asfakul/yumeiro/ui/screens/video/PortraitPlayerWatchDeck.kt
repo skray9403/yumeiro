@@ -143,8 +143,8 @@ fun ColumnScope.PortraitPlayerWatchDeck(
                     listOfNotNull(ep.season?.let { "S$it" }, ep.episode?.let { "E$it" }, ep.name?.takeIf { it.isNotBlank() }).joinToString(" · ")
                 }
                 val aotBadge = when {
-                    aotState.active && aotState.paused -> "AOT Paused · ${aotState.percent}%"
-                    aotState.active -> "AOT · ${aotState.percent}%"
+                    aotState.active && aotState.paused -> "AOT Paused · ${aotState.percent}% (${aotState.cachedMb} MB)"
+                    aotState.active -> "AOT · ${aotState.percent}% (${aotState.cachedMb} MB)"
                     else -> null
                 }
                 val sub = listOfNotNull(
