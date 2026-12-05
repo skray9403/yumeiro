@@ -50,13 +50,7 @@ object LetterboxdSync {
 
     @Volatile private var initialized = false
 
-    private val client by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(12, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
-            .followRedirects(true)
-            .build()
-    }
+    private val client by lazy { YumeiroHttp.derived(12_000L, 15_000L) }
 
     // Matches both Letterboxd's 2026 React LazyPoster (<li class="griditem"> / <div class="react-component" data-component-class="LazyPoster">)
     // and legacy <li class="poster-container"> markup.

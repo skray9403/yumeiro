@@ -803,24 +803,62 @@ fun VideoPlayerMoreMenuSheet(
                 )
             }
             if (onSubtitleDelayNudge != null) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     val sec = subtitleDelayMs / 1000.0
-                    Text(
-                        text = "Subtitle sync (%+.2fs)".format(sec),
-                        color = sheetInk,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        androidx.compose.material3.OutlinedButton(onClick = { onSubtitleDelayNudge(-250L) }) { Text("-0.25s") }
-                        androidx.compose.material3.OutlinedButton(onClick = { onSubtitleDelayNudge(0L) }) { Text("0s") }
-                        androidx.compose.material3.OutlinedButton(onClick = { onSubtitleDelayNudge(250L) }) { Text("+0.25s") }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Icon(Icons.Default.Subtitles, contentDescription = null, tint = sheetInk, modifier = Modifier.size(22.dp))
+                            Text(
+                                text = "Subtitle sync",
+                                color = sheetInk,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                        Text(
+                            text = "%+.2fs".format(sec),
+                            color = sheetSub,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf("-0.25s" to -250L, "Reset" to 0L, "+0.25s" to 250L).forEach { (lbl, delta) ->
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = Color.White.copy(alpha = 0.08f),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable { onSubtitleDelayNudge(delta) },
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = lbl,
+                                        color = sheetInk,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

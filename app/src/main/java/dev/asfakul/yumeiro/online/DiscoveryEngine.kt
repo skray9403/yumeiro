@@ -64,13 +64,7 @@ object DiscoveryEngine {
 
     @Volatile private var loaded = false
 
-    private val http by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(12, TimeUnit.SECONDS)
-            .followRedirects(true)
-            .build()
-    }
+    private val http by lazy { YumeiroHttp.derived(10_000L, 12_000L) }
 
     fun init(context: Context) {
         if (loaded) return
@@ -120,6 +114,10 @@ object DiscoveryEngine {
     /** Fetches genre/language filtered shelf via Trakt (if key set) -> TMDB (if key set) -> Cinemeta (keyless). */
     suspend fun fetchFilteredShelf(context: Context, filter: HomeFilter): List<OnlineItem> = withContext(Dispatchers.IO) {
         init(context)
+        if (filter.traktGenre == "anime") {
+            val ani = fetchFromAniList()
+            if (ani.isNotEmpty()) return@withContext ani
+        }
         val cfg = _config.value
         if (cfg.traktClientId.isNotBlank()) {
             val trakt = fetchFromTrakt(cfg.traktClientId, filter)
@@ -378,6 +376,48 @@ object DiscoveryEngine {
                             posterUrl = poster,
                             type = if (type == "series") "TV series" else "Movie",
                             score = m.optString("imdbRating").toDoubleOrNull(),
+                        ),
+                    )
+                }
+            }
+        }
+    }.getOrDefault(emptyList())
+
+
+    /** Keyless AniList GraphQL trending anime shelf with high-res cover artwork. */
+    private fun fetchFromAniList(): List<OnlineItem> = runCatching {
+        val gql = JSONObject().put(
+            "query",
+            "query { Page(page:1, perPage:18) { media(type:ANIME, sort:TRENDING_DESC) { id title { english romaji } coverImage { large } averageScore } } }",
+        ).toString()
+        val body = gql.toRequestBody("application/json; charset=utf-8".toMediaType())
+        val req = Request.Builder()
+            .url("https://graphql.anilist.co")
+            .post(body)
+            .build()
+        http.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return@runCatching emptyList()
+            val arr = JSONObject(resp.body?.string().orEmpty())
+                .optJSONObject("data")?.optJSONObject("Page")?.optJSONArray("media")
+                ?: return@runCatching emptyList()
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val m = arr.optJSONObject(i) ?: continue
+                    val t = m.optJSONObject("title")
+                    val name = t?.optString("english")?.takeIf { it.isNotBlank() && it != "null" }
+                        ?: t?.optString("romaji")?.takeIf { it.isNotBlank() }
+                        ?: continue
+                    val id = m.optInt("id", 0)
+                    val poster = m.optJSONObject("coverImage")?.optString("large")?.takeIf { it.startsWith("http") }
+                    val score = m.optInt("averageScore", 0).takeIf { it > 0 }?.let { it / 10.0 }
+                    add(
+                        OnlineItem(
+                            name = name,
+                            url = "https://anilist.co/anime/$id",
+                            api = "AniList",
+                            posterUrl = poster,
+                            type = "Anime",
+                            score = score,
                         ),
                     )
                 }

@@ -82,7 +82,11 @@ class MTApplication : Application(), ImageLoaderFactory {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         // A closed player kept for its short reopen grace goes at once when memory is tight.
-        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) runCatching { dev.asfakul.yumeiro.player.PlaybackSession.releaseIfDetached() }
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            runCatching { dev.asfakul.yumeiro.player.PlaybackSession.releaseIfDetached() }
+            runCatching { dev.asfakul.yumeiro.online.ArtworkEnricher.clearCaches() }
+            runCatching { dev.asfakul.yumeiro.online.CinemaRatings.clearCaches() }
+        }
     }
 
     override fun onLowMemory() {

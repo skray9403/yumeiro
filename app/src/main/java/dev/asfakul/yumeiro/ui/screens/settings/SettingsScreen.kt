@@ -296,8 +296,7 @@ private fun GoogleSettingsRow(
         animationSpec = YumeiroMotion.fastSpatialSpec(motion),
         label = "gsetPress",
     )
-    // 100% opaque solid Material 3 card (Google Android 16 Settings style, zero glassy alpha or borders)
-    val rowBg = if (palette.isDark) Color(0xFF1C1F26) else Color(0xFFFFFFFF)
+    val rowBg = if (palette.isDark) MaterialTheme.colorScheme.surfaceContainer else Color(0xFFFFFFFF)
 
     Surface(
         shape = shape,
@@ -316,8 +315,8 @@ private fun GoogleSettingsRow(
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(14.dp))
                     .background(if (palette.isDark) colors.darkBg else colors.lightBg),
                 contentAlignment = Alignment.Center,
             ) {
@@ -355,17 +354,13 @@ private fun SettingsHome(
 ) {
     val context = LocalContext.current
     val palette = LocalMtPalette.current
-    var query by rememberSaveable { mutableStateOf("") }
-    var searchOpen by rememberSaveable { mutableStateOf(false) }
     val statuses = rememberStatuses()
-    val results = remember(query) { SettingsCatalog.search(query) }
     val activeMotion by ThemeSettings.motion.collectAsState()
     val activeDl by DownloaderPrefs.selectedPkg.collectAsState()
 
     LaunchedEffect(Unit) { DownloaderPrefs.init(context.applicationContext) }
 
     val pillBg = if (palette.isDark) Color(0xFF1C1F26) else Color(0xFFFFFFFF)
-    val pillBorder = Color.Transparent
 
     val pageBg = if (palette.isDark) Color(0xFF0D0F14) else Color(0xFFF2F1EC)
     val navBarBottom = androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -407,7 +402,7 @@ private fun SettingsHome(
                     Column {
                         Text(
                             "Settings",
-                            style = MaterialTheme.typography.headlineSmall,
+                            style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -418,56 +413,21 @@ private fun SettingsHome(
                         )
                     }
                 }
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(pillBg)
-                                                .clickable { searchOpen = !searchOpen; if (!searchOpen) query = "" },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        if (searchOpen) Icons.Default.Close else Icons.Default.Search,
-                        contentDescription = "Search settings",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(20.dp),
+            }
+        }
+
+
+            SettingsCatalog.byGroup().forEach { (group, cats) ->
+                item(key = "sp_top_${group.name}") {
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = group.label.uppercase(),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 6.dp, bottom = 6.dp),
                     )
                 }
-            }
-        }
-
-        if (searchOpen) {
-            item(key = "search_bar") {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text("Search settings") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    singleLine = true,
-                    shape = CircleShape,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedContainerColor = pillBg,
-                        focusedContainerColor = pillBg,
-                        unfocusedBorderColor = pillBorder,
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    ),
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("settings_search"),
-                )
-            }
-        }
-
-        if (query.isNotBlank()) {
-            itemsIndexed(results, key = { _, c -> "sr_${c.name}" }) { index, c ->
-                GoogleSettingsRow(
-                    category = c,
-                    status = statuses[c],
-                    shape = expressiveGroupShape(index, results.size),
-                    onClick = { onOpenCategory(c) },
-                )
-            }
-        } else {
-            SettingsCatalog.byGroup().forEach { (group, cats) ->
-                item(key = "sp_top_${group.name}") { Spacer(Modifier.height(10.dp)) }
                 itemsIndexed(cats, key = { _, c -> "cat_${c.name}" }) { index, c ->
                     val dynamicStatus = when (c) {
                         Category.MOTION -> Status(activeMotion.label, true)
@@ -482,7 +442,6 @@ private fun SettingsHome(
                     )
                 }
             }
-        }
     }
     TopScrollFeather(
         visible = scrolled,

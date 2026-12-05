@@ -34,11 +34,10 @@ object MirrorSpeedMemory {
     @Volatile private var loaded = false
 
     private val probeClient by lazy {
-        OkHttpClient.Builder()
+        YumeiroHttp.shared.newBuilder()
             .connectTimeout(1800, TimeUnit.MILLISECONDS)
             .readTimeout(1800, TimeUnit.MILLISECONDS)
             .callTimeout(2200, TimeUnit.MILLISECONDS)
-            .followRedirects(true)
             .build()
     }
 

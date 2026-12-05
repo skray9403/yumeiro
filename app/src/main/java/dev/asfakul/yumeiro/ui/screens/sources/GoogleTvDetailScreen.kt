@@ -186,6 +186,19 @@ fun GoogleTvDetailScreen(
         detail?.let { d -> OnlineSession.episodesOf(d, OnlineSession.defaultVersion(d.versions)) } ?: emptyList()
     }
 
+    var cinemaRatings by remember(item.key) { mutableStateOf(dev.asfakul.yumeiro.online.CinemaRatings.Scores()) }
+    LaunchedEffect(item.key, detail?.name, detail?.year, detail?.imdbId) {
+        val titleToLookup = detail?.name?.takeIf { it.isNotBlank() } ?: item.name
+        val isSeries = detail?.kind == dev.asfakul.yumeiro.online.OnlineKind.SERIES ||
+            item.type?.contains("series", ignoreCase = true) == true
+        cinemaRatings = dev.asfakul.yumeiro.online.CinemaRatings.fetch(
+            title = titleToLookup,
+            year = detail?.year,
+            imdbId = detail?.imdbId,
+            isSeries = isSeries,
+        )
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -237,25 +250,55 @@ fun GoogleTvDetailScreen(
                         .padding(horizontal = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(
-                        text = detail?.name?.ifBlank { item.name } ?: item.name,
-                        color = Color(0xFFF9F1F2),
-                        fontSize = 29.sp,
-                        lineHeight = 33.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-0.5).sp,
-                        textAlign = TextAlign.Center,
-                    )
+                    var detailArt by remember(item.key) { mutableStateOf(dev.asfakul.yumeiro.online.ArtworkEnricher.Art()) }
+                    var detailLogoFailed by remember(item.key) { mutableStateOf(false) }
+                    LaunchedEffect(item.key, detail?.name, detail?.imdbId) {
+                        detailArt = dev.asfakul.yumeiro.online.ArtworkEnricher.enrich(
+                            title = detail?.name?.takeIf { it.isNotBlank() } ?: item.name,
+                            url = detail?.url ?: item.url,
+                            existingPoster = detail?.posterUrl ?: item.posterUrl,
+                            imdbIdHint = detail?.imdbId,
+                            isSeries = detail?.kind == dev.asfakul.yumeiro.online.OnlineKind.SERIES,
+                        )
+                    }
+                    val detLogo = detailArt.clearLogoUrl?.takeIf { it.isNotBlank() && !detailLogoFailed }
+                    if (detLogo != null) {
+                        AsyncImage(
+                            model = detLogo,
+                            contentDescription = detail?.name ?: item.name,
+                            contentScale = ContentScale.Fit,
+                            onError = { detailLogoFailed = true },
+                            modifier = Modifier.height(62.dp).fillMaxWidth(0.78f),
+                        )
+                    } else {
+                        Text(
+                            text = detail?.name?.ifBlank { item.name } ?: item.name,
+                            color = Color(0xFFF9F1F2),
+                            fontSize = 29.sp,
+                            lineHeight = 33.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.5).sp,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                     Spacer(Modifier.height(10.dp))
 
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        detail?.score?.takeIf { it > 0 }?.let { r ->
+                        cinemaRatings.letterboxd?.let { lb ->
                             Text(
-                                text = "★ ${"%.1f".format(r)}",
-                                color = tintPill,
+                                text = "LB ${"%.1f".format(lb)}",
+                                color = Color(0xFF00E054),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        cinemaRatings.rottenTomatoes?.let { rt ->
+                            Text(
+                                text = "🍅 ${rt}%",
+                                color = if (rt >= 60) Color(0xFFFF6B4A) else Color(0xFF8CD17D),
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                             )

@@ -12,7 +12,6 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -69,10 +68,9 @@ fun YumeiroFloatingDock(
     val palette = LocalMtPalette.current
     val motion by ThemeSettings.motion.collectAsState()
 
-    // High-contrast elevated Material 3 dock surface with crisp separation from dark backgrounds
-    val dockBg = if (palette.isDark) Color(0xFF282D3B) else Color(0xFFFFFFFF)
-    val dockBorder = if (palette.isDark) BorderStroke(1.dp, Color(0x33FFFFFF)) else BorderStroke(0.75.dp, Color(0x18000000))
-    val fabIconColor = if (palette.isDark) Color(0xFFF3F5FA) else MaterialTheme.colorScheme.onSurface
+    // 100% opaque solid matte Material 3 dock surface (zero glassy alpha, zero rim stroke)
+    val dockBg = if (palette.isDark) Color(0xFF1E2129) else Color(0xFFFFFFFF)
+    val fabIconColor = MaterialTheme.colorScheme.onSurface
 
     Box(
         modifier = modifier
@@ -92,8 +90,7 @@ fun YumeiroFloatingDock(
                     .testTag("yumeiro_floating_dock"),
                 shape = RoundedCornerShape(999.dp),
                 color = dockBg,
-                border = dockBorder,
-                shadowElevation = if (palette.isDark) 14.dp else 8.dp,
+                shadowElevation = if (palette.isDark) 10.dp else 6.dp,
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
@@ -135,8 +132,7 @@ fun YumeiroFloatingDock(
                     .testTag("dock_search_fab"),
                 shape = CircleShape,
                 color = dockBg,
-                border = dockBorder,
-                shadowElevation = if (palette.isDark) 14.dp else 8.dp,
+                shadowElevation = if (palette.isDark) 10.dp else 6.dp,
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(

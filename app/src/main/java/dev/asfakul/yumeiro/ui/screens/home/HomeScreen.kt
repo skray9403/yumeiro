@@ -569,11 +569,24 @@ private fun GoogleTvHeroCarousel(
                     .fillMaxSize()
                     .m3ExpressiveClickable { onOpenDetail(item) },
             ) {
-                // Full-bleed edge-to-edge poster (top, left, right)
+                var heroArt by remember(item.key) { mutableStateOf(dev.asfakul.yumeiro.online.ArtworkEnricher.Art(posterUrl = item.posterUrl)) }
+                var logoFailed by remember(item.key) { mutableStateOf(false) }
+                LaunchedEffect(item.key) {
+                    heroArt = dev.asfakul.yumeiro.online.ArtworkEnricher.enrich(
+                        title = item.name,
+                        url = item.url,
+                        existingPoster = item.posterUrl,
+                        isSeries = item.type?.contains("series", ignoreCase = true) == true,
+                    )
+                }
+                val resolvedHeroImg = heroArt.backdropUrl?.takeIf { it.isNotBlank() }
+                    ?: heroArt.posterUrl?.takeIf { it.isNotBlank() }
+                    ?: item.posterUrl
+                // Full-bleed edge-to-edge poster/backdrop (top, left, right)
                 Box(modifier = Modifier.fillMaxSize().background(rememberArtBrush(item.key)))
-                if (!item.posterUrl.isNullOrBlank()) {
+                if (!resolvedHeroImg.isNullOrBlank()) {
                     AsyncImage(
-                        model = item.posterUrl,
+                        model = resolvedHeroImg,
                         contentDescription = item.name,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
@@ -605,22 +618,35 @@ private fun GoogleTvHeroCarousel(
                         .padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    val isCatalog = dev.asfakul.yumeiro.online.CatalogResolver.isCatalogOnly(item.api)
                     Text(
-                        text = item.api.uppercase(),
+                        text = if (isCatalog) "WATCHLIST · ${item.api.uppercase()}" else item.api.uppercase(),
                         color = Color.White.copy(alpha = 0.92f),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 1.sp,
                     )
-                    Text(
-                        text = item.name,
-                        color = Color.White,
-                        fontSize = 34.sp,
-                        lineHeight = 38.sp,
-                        fontWeight = FontWeight.Light,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    val logoUrl = heroArt.clearLogoUrl?.takeIf { it.isNotBlank() && !logoFailed }
+                    if (logoUrl != null) {
+                        AsyncImage(
+                            model = logoUrl,
+                            contentDescription = item.name,
+                            contentScale = ContentScale.Fit,
+                            alignment = Alignment.CenterStart,
+                            onError = { logoFailed = true },
+                            modifier = Modifier.height(64.dp).fillMaxWidth(0.75f),
+                        )
+                    } else {
+                        Text(
+                            text = item.name,
+                            color = Color.White,
+                            fontSize = 34.sp,
+                            lineHeight = 38.sp,
+                            fontWeight = FontWeight.Light,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     val meta = listOfNotNull(
                         item.type?.takeIf { it.isNotBlank() },
                         item.quality?.takeIf { it.isNotBlank() },
@@ -651,7 +677,7 @@ private fun GoogleTvHeroCarousel(
                             contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp),
                         ) {
                             Text(
-                                text = "Watch on ${item.api}",
+                                text = if (isCatalog) "Watch Now" else "Watch on ${item.api}",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -737,6 +763,18 @@ private fun GoogleTvPosterCard(
             .clickable(onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        var resolvedPoster by remember(item.key) { mutableStateOf(item.posterUrl) }
+        LaunchedEffect(item.key, item.posterUrl) {
+            if (resolvedPoster.isNullOrBlank()) {
+                val art = dev.asfakul.yumeiro.online.ArtworkEnricher.enrich(
+                    title = item.name,
+                    url = item.url,
+                    existingPoster = item.posterUrl,
+                    isSeries = item.type?.contains("series", ignoreCase = true) == true,
+                )
+                if (!art.posterUrl.isNullOrBlank()) resolvedPoster = art.posterUrl
+            }
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -744,9 +782,9 @@ private fun GoogleTvPosterCard(
                 .clip(RoundedCornerShape(14.dp))
                 .background(rememberArtBrush(item.key)),
         ) {
-            if (!item.posterUrl.isNullOrBlank()) {
+            if (!resolvedPoster.isNullOrBlank()) {
                 AsyncImage(
-                    model = item.posterUrl,
+                    model = resolvedPoster,
                     contentDescription = item.name,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),

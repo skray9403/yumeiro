@@ -432,6 +432,12 @@ fun ColumnScope.PortraitPlayerWatchDeck(
             }
 
             itemsIndexed(visibleLinks, key = { idx, link -> "srv_${idx}_${link.url}" }) { idx, link ->
+                var latencyMs by remember(link.url) { mutableStateOf<Int?>(null) }
+                LaunchedEffect(link.url) {
+                    if (idx < 8) {
+                        latencyMs = dev.asfakul.yumeiro.online.ArtworkEnricher.probeLatencyMs(link.url, link.headers)
+                    }
+                }
                 val isTrying = idx == tryingIndex
                 val isPlaying = idx == onlineState.linkIndex && !isTrying
                 val rowBg = when {
@@ -476,14 +482,32 @@ fun ColumnScope.PortraitPlayerWatchDeck(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Text(
-                                text = listOfNotNull(
-                                    if (link.isHls) "HLS Adaptive" else if (link.isDash) "DASH" else "Direct",
-                                    link.quality.takeIf { it > 0 }?.let { "${it}p" },
-                                ).joinToString(" · "),
-                                color = secondaryText,
-                                fontSize = 11.5.sp,
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = listOfNotNull(
+                                        if (link.isHls) "HLS Adaptive" else if (link.isDash) "DASH" else "Direct",
+                                        link.quality.takeIf { it > 0 }?.let { "${it}p" },
+                                    ).joinToString(" · "),
+                                    color = secondaryText,
+                                    fontSize = 11.5.sp,
+                                )
+                                latencyMs?.let { ms ->
+                                    val pingColor = when {
+                                        ms < 180 -> Color(0xFF4ADE80)
+                                        ms < 450 -> Color(0xFFFBBF24)
+                                        else -> Color(0xFFF87171)
+                                    }
+                                    Text(
+                                        text = "${ms} ms",
+                                        color = pingColor,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
                         }
                         when {
                             isTrying -> {

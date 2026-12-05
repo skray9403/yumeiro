@@ -28,15 +28,10 @@ object CatalogResolver {
         "Trakt",
         "TMDB",
         "Cinemeta",
+        "AniList",
     )
 
-    private val http by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(12, TimeUnit.SECONDS)
-            .followRedirects(true)
-            .build()
-    }
+    private val http by lazy { YumeiroHttp.derived(10_000L, 12_000L) }
 
     fun isCatalogOnly(api: String): Boolean = CATALOG_APIS.any { it.equals(api.trim(), ignoreCase = true) }
 

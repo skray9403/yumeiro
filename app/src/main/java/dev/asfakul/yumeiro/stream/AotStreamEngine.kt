@@ -70,13 +70,7 @@ object AotStreamEngine {
     @Volatile private var backgroundFlag: Boolean = false
     @Volatile private var appContextRef: Context? = null
 
-    private val httpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(12, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
-            .followRedirects(true)
-            .build()
-    }
+    private val httpClient by lazy { dev.asfakul.yumeiro.online.YumeiroHttp.derived(12_000L, 20_000L) }
 
     fun isActiveFor(url: String?): Boolean {
         val s = _state.value

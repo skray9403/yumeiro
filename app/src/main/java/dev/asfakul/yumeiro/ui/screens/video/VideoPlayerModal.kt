@@ -1526,7 +1526,7 @@ private fun VideoPlayerModalContent(
     }
 
     // Auto-hide controls timer (3.5 seconds)
-    val isAnyDialogOpen = chrome.showMoreMenu || chrome.showSleepSheet || chrome.showEnhanceSheet || chrome.showQualityDialog || chrome.showSpeedDialog || chrome.showAspectRatioDialog || chrome.showAudioTrackDialog || chrome.showSubtitleDialog || chrome.showSubtitleStyleDialog || chrome.showVideoInfoDialog || playerError != null
+    val isAnyDialogOpen = chrome.showMoreMenu || chrome.showSleepSheet || chrome.showEnhanceSheet || chrome.showQualityDialog || chrome.showSpeedDialog || chrome.showAudioTrackDialog || chrome.showSubtitleDialog || chrome.showSubtitleStyleDialog || chrome.showVideoInfoDialog || playerError != null
     // Remote / keyboard (TV, Fire TV, Bluetooth keyboards): every key press keeps the controls up
     // a little longer, so walking along the buttons never races the auto-hide.
     val tvLayout = false
@@ -2275,7 +2275,18 @@ private fun VideoPlayerModalContent(
                     },
                     captionsOn = !isSubtitlesDisabled,
                     onCaptionsToggle = { setCaptionsEnabled(isSubtitlesDisabled) },
-                    onAspectRatioClick = { chrome.showAspectRatioDialog = true },
+                    onAspectRatioClick = {
+                        val modes = listOf(
+                            AspectRatioFrameLayout.RESIZE_MODE_FIT to "Fit",
+                            AspectRatioFrameLayout.RESIZE_MODE_ZOOM to "Crop / Fill",
+                            AspectRatioFrameLayout.RESIZE_MODE_FILL to "Stretch",
+                            AspectRatioFrameLayout.RESIZE_MODE_FIXED_WIDTH to "100% Original",
+                        )
+                        val curIdx = modes.indexOfFirst { it.first == resizeMode }.coerceAtLeast(0)
+                        val next = modes[(curIdx + 1) % modes.size]
+                        resizeMode = next.first
+                        showToast("Aspect ratio: ${next.second}")
+                    },
                     onPipClick = {
                         isControlsVisible = false
                         val w = activeVideoFormat?.width?.takeIf { it > 0 } ?: video.width
@@ -2309,10 +2320,13 @@ private fun VideoPlayerModalContent(
                     compact = docked,
                     onMinimizeToPip = {
                         isControlsVisible = false
-                        val w = activeVideoFormat?.width?.takeIf { it > 0 } ?: video.width
-                        val h = activeVideoFormat?.height?.takeIf { it > 0 } ?: video.height
-                        val entered = activity?.let { PipController.enter(it, w, h, isPlaying) } == true
-                        if (!entered) onMinimize?.invoke()
+                        if (onMinimize != null) {
+                            onMinimize.invoke()
+                        } else {
+                            val w = activeVideoFormat?.width?.takeIf { it > 0 } ?: video.width
+                            val h = activeVideoFormat?.height?.takeIf { it > 0 } ?: video.height
+                            activity?.let { PipController.enter(it, w, h, isPlaying) }
+                        }
                     },
                     sleepLabel = sleepLabel,
                     onSleepTimerClick = { chrome.showSleepSheet = true },
@@ -2501,7 +2515,18 @@ private fun VideoPlayerModalContent(
                 onCaptionsToggle = { setCaptionsEnabled(isSubtitlesDisabled) },
                 onSubtitleClick = { chrome.showSubtitleDialog = true },
                 onSpeedClick = { chrome.showSpeedDialog = true },
-                onAspectRatioClick = { chrome.showAspectRatioDialog = true },
+                onAspectRatioClick = {
+                        val modes = listOf(
+                            AspectRatioFrameLayout.RESIZE_MODE_FIT to "Fit",
+                            AspectRatioFrameLayout.RESIZE_MODE_ZOOM to "Crop / Fill",
+                            AspectRatioFrameLayout.RESIZE_MODE_FILL to "Stretch",
+                            AspectRatioFrameLayout.RESIZE_MODE_FIXED_WIDTH to "100% Original",
+                        )
+                        val curIdx = modes.indexOfFirst { it.first == resizeMode }.coerceAtLeast(0)
+                        val next = modes[(curIdx + 1) % modes.size]
+                        resizeMode = next.first
+                        showToast("Aspect ratio: ${next.second}")
+                    },
                 onPipClick = {
                     isControlsVisible = false
                     val w = activeVideoFormat?.width?.takeIf { it > 0 } ?: video.width
@@ -2633,18 +2658,6 @@ private fun VideoPlayerModalContent(
                     showToast("Speed: ${speed}x")
                 },
                 onDismiss = { chrome.showSpeedDialog = false }
-            )
-        }
-
-        if (chrome.showAspectRatioDialog) {
-            AspectRatioDialog(
-                currentResizeMode = resizeMode,
-                onResizeModeSelect = { mode, label ->
-                    resizeMode = mode
-                    videoZoom = dev.asfakul.yumeiro.player.VideoZoom.State()
-                    showToast("Aspect: $label")
-                },
-                onDismiss = { chrome.showAspectRatioDialog = false }
             )
         }
 
@@ -2875,7 +2888,6 @@ internal fun applyEngineLevel(player: androidx.media3.exoplayer.ExoPlayer, heigh
 /** DEX-REG-1: chrome / HUD / dialog flags of the video player, one remembered object (same snapshot state as before). */
 internal class PlayerChromeState {
     var showSpeedDialog by mutableStateOf(false)
-    var showAspectRatioDialog by mutableStateOf(false)
     var showAudioTrackDialog by mutableStateOf(false)
     var showSubtitleDialog by mutableStateOf(false)
     var showVideoInfoDialog by mutableStateOf(false)
