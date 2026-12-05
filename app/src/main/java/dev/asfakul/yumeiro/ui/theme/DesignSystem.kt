@@ -4,6 +4,11 @@
  * Do not remove or alter this notice.
  */
 package dev.asfakul.yumeiro.ui.theme
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.clickable
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -140,5 +145,90 @@ fun Modifier.pastelTopWash(isDark: Boolean): Modifier = drawWithCache {
         drawRect(base)
         drawRect(leftBrush)
         drawRect(rightBrush)
+    }
+}
+
+
+/**
+ * Soft background-matched scroll feather under the status bar.
+ * Invisible at rest (scroll == 0) so the top stays clean; fades in smoothly on scroll
+ * so status-bar icons never collide with scrolled app content.
+ */
+@androidx.compose.runtime.Composable
+fun TopScrollFeather(
+    visible: Boolean,
+    modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier,
+    color: androidx.compose.ui.graphics.Color = androidx.compose.material3.MaterialTheme.colorScheme.background,
+) {
+    val alpha by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(220),
+        label = "top_scroll_feather",
+    )
+    if (alpha > 0.01f) {
+        androidx.compose.foundation.layout.Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(68.dp)
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        0.0f to color.copy(alpha = 0.96f * alpha),
+                        0.55f to color.copy(alpha = 0.82f * alpha),
+                        1.0f to color.copy(alpha = 0f),
+                    )
+                )
+        )
+    }
+}
+
+/**
+ * High-contrast M3E split rounded-rect button group (Photos | Collections style),
+ * replacing nested pill-inside-pill controls throughout the app.
+ */
+@androidx.compose.runtime.Composable
+fun YumeiroSplitButtonGroup(
+    labels: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier,
+) {
+    val palette = LocalMtPalette.current
+    val activeBg = if (palette.isDark) androidx.compose.ui.graphics.Color(0xFFE2E6DC) else androidx.compose.ui.graphics.Color(0xFF2F332B)
+    val activeFg = if (palette.isDark) androidx.compose.ui.graphics.Color(0xFF141612) else androidx.compose.ui.graphics.Color.White
+    val inactiveBg = if (palette.isDark) androidx.compose.ui.graphics.Color(0xFF24272D) else androidx.compose.ui.graphics.Color(0xFFE4E2DA)
+    val inactiveFg = if (palette.isDark) androidx.compose.ui.graphics.Color(0xFFD8DCE3) else androidx.compose.ui.graphics.Color(0xFF242420)
+
+    androidx.compose.foundation.layout.Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+    ) {
+        labels.forEachIndexed { idx, label ->
+            val selected = idx == selectedIndex
+            val bg by androidx.compose.animation.animateColorAsState(
+                targetValue = if (selected) activeBg else inactiveBg,
+                label = "split_bg_$idx",
+            )
+            val fg by androidx.compose.animation.animateColorAsState(
+                targetValue = if (selected) activeFg else inactiveFg,
+                label = "split_fg_$idx",
+            )
+            androidx.compose.foundation.layout.Box(
+                modifier = androidx.compose.ui.Modifier
+                    .weight(1f)
+                    .height(42.dp)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                    .background(bg)
+                    .clickable { onSelect(idx) },
+                contentAlignment = androidx.compose.ui.Alignment.Center,
+            ) {
+                androidx.compose.material3.Text(
+                    text = label,
+                    color = fg,
+                    fontSize = 12.5.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }

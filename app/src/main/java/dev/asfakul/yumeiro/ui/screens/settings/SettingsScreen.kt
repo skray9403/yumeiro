@@ -21,7 +21,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Animation
 import androidx.compose.material.icons.outlined.LiveTv
@@ -30,7 +35,7 @@ import dev.asfakul.yumeiro.online.download.ExternalDownloader
 import dev.asfakul.yumeiro.ui.theme.LocalMtPalette
 import dev.asfakul.yumeiro.ui.theme.MotionPreset
 import dev.asfakul.yumeiro.ui.theme.ThemeSettings
-import dev.asfakul.yumeiro.ui.theme.pastelTopWash
+import dev.asfakul.yumeiro.ui.theme.TopScrollFeather
 import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -57,7 +62,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.BatteryChargingFull
-import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.ClosedCaption
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Download
@@ -70,7 +74,6 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.PlayCircleOutline
-import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -112,7 +115,6 @@ import dev.asfakul.yumeiro.player.AudioQuality
 import dev.asfakul.yumeiro.security.Privacy
 import dev.asfakul.yumeiro.ui.screens.extras.PermissionCenter
 import dev.asfakul.yumeiro.ui.screens.settings.SettingsCatalog.Category
-import dev.asfakul.yumeiro.update.ui.UpdateSettingsCard
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -124,6 +126,7 @@ fun SettingsScreen(
     onClearWatchHistory: () -> Unit = {},
     onClearListeningHistory: () -> Unit = {},
     onOpenPage: (String) -> Unit = {},
+    onSubpageChanged: (Boolean) -> Unit = {},
     showBack: Boolean = true,
 ) {
     var openName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -138,6 +141,8 @@ fun SettingsScreen(
     }
 
     val open = SettingsCatalog.fromName(openName)
+    LaunchedEffect(open) { onSubpageChanged(open != null) }
+    DisposableEffect(Unit) { onDispose { onSubpageChanged(false) } }
     PredictiveBackHandler(enabled = open != null) { progressFlow ->
         try {
             progressFlow.collect { event ->
@@ -247,8 +252,6 @@ private fun iconFor(c: Category): ImageVector = when (c) {
     Category.NETWORK -> Icons.Outlined.Wifi
     Category.PRIVACY -> Icons.Outlined.Lock
     Category.BACKUP -> Icons.Outlined.Backup
-    Category.UPDATES -> Icons.Outlined.SystemUpdate
-    Category.CRASHES -> Icons.Outlined.BugReport
     Category.ABOUT -> Icons.Outlined.Info
     Category.GUIDE -> Icons.AutoMirrored.Outlined.MenuBook
 }
@@ -256,19 +259,19 @@ private fun iconFor(c: Category): ImageVector = when (c) {
 private data class BadgeColors(val lightBg: Color, val lightFg: Color, val darkBg: Color, val darkFg: Color)
 
 private fun badgeColorsFor(c: Category): BadgeColors = when (c) {
-    Category.PROFILES -> BadgeColors(Color(0xFFFCE7B2), Color(0xFF6B4500), Color(0x38FBBF24), Color(0xFFFCD34D))
-    Category.STATS -> BadgeColors(Color(0xFFE6E8EC), Color(0xFF3C4043), Color(0x3894A3B8), Color(0xFFCBD5E1))
-    Category.SOURCES -> BadgeColors(Color(0xFFC9EEFC), Color(0xFF004F6B), Color(0x3838BDF8), Color(0xFF7DD3FC))
-    Category.LIVE_TV -> BadgeColors(Color(0xFFC6E9FB), Color(0xFF004C73), Color(0x380EA5E9), Color(0xFF38BDF8))
-    Category.DOWNLOADS -> BadgeColors(Color(0xFFDBE5FF), Color(0xFF1B408C), Color(0x3D6366F1), Color(0xFFA5B4FC))
-    Category.PLAYER -> BadgeColors(Color(0xFFFBD7EC), Color(0xFF7C124E), Color(0x38F472B6), Color(0xFFF9A8D4))
-    Category.VIDEO_QUALITY -> BadgeColors(Color(0xFFFBD6E8), Color(0xFF7D1649), Color(0x38EC4899), Color(0xFFF472B6))
-    Category.SUBTITLES -> BadgeColors(Color(0xFFF8D5E9), Color(0xFF751549), Color(0x38D946EF), Color(0xFFE879F9))
-    Category.APPEARANCE -> BadgeColors(Color(0xFFFDE1C4), Color(0xFF7A3E00), Color(0x38FB923C), Color(0xFFFDBA74))
-    Category.MOTION -> BadgeColors(Color(0xFFFCE0C5), Color(0xFF7C3900), Color(0x38F59E0B), Color(0xFFFCD34D))
-    Category.NOTIFICATIONS -> BadgeColors(Color(0xFFFBD7EC), Color(0xFF7C124E), Color(0x38F472B6), Color(0xFFF9A8D4))
-    Category.NETWORK -> BadgeColors(Color(0xFFC9EEFC), Color(0xFF004F6B), Color(0x3838BDF8), Color(0xFF7DD3FC))
-    else -> BadgeColors(Color(0xFFEAECEF), Color(0xFF374151), Color(0x3394A3B8), Color(0xFFCBD5E1))
+    Category.PROFILES -> BadgeColors(Color(0xFFEFE8D5), Color(0xFF5D4D28), Color(0xFF342E22), Color(0xFFD8C79E))
+    Category.STATS -> BadgeColors(Color(0xFFE6E8E4), Color(0xFF3C423B), Color(0xFF282B28), Color(0xFFC2C8BF))
+    Category.SOURCES -> BadgeColors(Color(0xFFDCE9EE), Color(0xFF264A57), Color(0xFF213036), Color(0xFFA7C8D4))
+    Category.LIVE_TV -> BadgeColors(Color(0xFFDDE8EE), Color(0xFF29485A), Color(0xFF212E36), Color(0xFFA8C6D6))
+    Category.DOWNLOADS -> BadgeColors(Color(0xFFE2E6F2), Color(0xFF33446B), Color(0xFF252A38), Color(0xFFB5C1DF))
+    Category.PLAYER -> BadgeColors(Color(0xFFEEE2EA), Color(0xFF5F3550), Color(0xFF33262E), Color(0xFFD9B6CB))
+    Category.VIDEO_QUALITY -> BadgeColors(Color(0xFFEDE2E8), Color(0xFF5D374B), Color(0xFF32252C), Color(0xFFD6B5C6))
+    Category.SUBTITLES -> BadgeColors(Color(0xFFECE2EE), Color(0xFF55365C), Color(0xFF302633), Color(0xFFD1B7D6))
+    Category.APPEARANCE -> BadgeColors(Color(0xFFF0E5DA), Color(0xFF63452A), Color(0xFF362C22), Color(0xFFDEC1A4))
+    Category.MOTION -> BadgeColors(Color(0xFFEFE6DC), Color(0xFF60462C), Color(0xFF352C23), Color(0xFFDBC2A7))
+    Category.NOTIFICATIONS -> BadgeColors(Color(0xFFEEE3E8), Color(0xFF5E384A), Color(0xFF33272D), Color(0xFFD7B7C5))
+    Category.NETWORK -> BadgeColors(Color(0xFFDDE9EB), Color(0xFF294B52), Color(0xFF213033), Color(0xFFA9C9CF))
+    else -> BadgeColors(Color(0xFFE7E8E5), Color(0xFF3F433E), Color(0xFF292B29), Color(0xFFC2C6C0))
 }
 
 @Composable
@@ -360,11 +363,19 @@ private fun SettingsHome(
     val pillBg = if (palette.isDark) Color.White.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.80f)
     val pillBorder = if (palette.isDark) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.06f)
 
+    val pageBg = MaterialTheme.colorScheme.background
+    val listState = rememberLazyListState()
+    val scrolled by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 14 }
+    }
+
+    Box(modifier = modifier.fillMaxSize().background(pageBg)) {
     LazyColumn(
-        modifier = modifier
+        state = listState,
+        modifier = Modifier
             .fillMaxSize()
-            .pastelTopWash(palette.isDark)
             .statusBarsPadding()
+            .navigationBarsPadding()
             .testTag("settings_screen_root"),
         contentPadding = PaddingValues(start = 15.dp, end = 15.dp, top = 12.dp, bottom = 112.dp),
         verticalArrangement = Arrangement.spacedBy(2.5.dp),
@@ -461,6 +472,12 @@ private fun SettingsHome(
             }
         }
     }
+    TopScrollFeather(
+        visible = scrolled,
+        color = pageBg,
+        modifier = Modifier.align(Alignment.TopCenter),
+    )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -475,9 +492,15 @@ private fun SettingsCategoryPage(
     onOpenCategory: (Category) -> Unit,
 ) {
     val context = LocalContext.current
+    val pageBg = MaterialTheme.colorScheme.background
+    val listState = rememberLazyListState()
+    val scrolled by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 14 }
+    }
     Scaffold(
         modifier = modifier.fillMaxSize().testTag("settings_sub_${category.name.lowercase()}"),
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = pageBg,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
                 title = { Text(category.title, fontWeight = FontWeight.SemiBold) },
@@ -487,13 +510,16 @@ private fun SettingsCategoryPage(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = pageBg,
+                    scrolledContainerColor = pageBg,
                 ),
             )
         },
     ) { innerPadding ->
+        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(innerPadding),
+            state = listState,
+            modifier = Modifier.fillMaxSize().navigationBarsPadding(),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -651,8 +677,6 @@ private fun SettingsCategoryPage(
                         )
                     }
                 }
-                Category.UPDATES -> item("updates") { UpdateSettingsCard() }
-                Category.CRASHES -> item("crashes") { CrashReportsCard() }
                 Category.ABOUT -> {
                     item("dev") { DeveloperCard() }
                     item("social") { GroupLabel("Community"); SocialMediaCard() }
@@ -674,7 +698,13 @@ private fun SettingsCategoryPage(
                     }
                 }
             }
-            item("bottom_space") { Spacer(Modifier.height(24.dp)) }
+            item("bottom_space") { Spacer(Modifier.height(28.dp)) }
+        }
+        TopScrollFeather(
+            visible = scrolled,
+            color = pageBg,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
         }
     }
 }

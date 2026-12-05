@@ -104,40 +104,15 @@ fun AppearanceSettingsCard() {
     val mode by ThemeSettings.mode.collectAsState()
     val dynamicColor by ThemeSettings.dynamicColor.collectAsState()
     val modes = ThemeMode.entries
+    val selectedIdx = modes.indexOf(mode).coerceAtLeast(0)
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         GroupLabel("Theme")
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            modes.forEachIndexed { index, m ->
-                val selected = mode == m
-                val shape = when (index) {
-                    0 -> RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 6.dp, bottomEnd = 6.dp)
-                    modes.lastIndex -> RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 24.dp, bottomEnd = 24.dp)
-                    else -> RoundedCornerShape(6.dp)
-                }
-                Surface(
-                    shape = shape,
-                    color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .clip(shape)
-                        .clickable { ThemeSettings.setMode(context, m) }
-                        .testTag("theme_mode_${m.name.lowercase()}"),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = m.label,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
+        dev.asfakul.yumeiro.ui.theme.YumeiroSplitButtonGroup(
+            labels = modes.map { it.label },
+            selectedIndex = selectedIdx,
+            onSelect = { ThemeSettings.setMode(context, modes[it]) },
+        )
         SettingsCard {
             val supportsDynamic = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
             SettingsToggleRow(

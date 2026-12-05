@@ -39,10 +39,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.asfakul.yumeiro.online.OnlineItem
 import dev.asfakul.yumeiro.online.OnlineSession
+import dev.asfakul.yumeiro.ui.screens.sources.GoogleTvDetailScreen
 import dev.asfakul.yumeiro.online.download.DownloaderPrefs
 import dev.asfakul.yumeiro.stream.IncomingMedia
 import dev.asfakul.yumeiro.ui.components.LocalPredictiveBackHandled
+import dev.asfakul.yumeiro.ui.components.AppMessageHost
 import dev.asfakul.yumeiro.ui.components.YumeiroFloatingDock
 import dev.asfakul.yumeiro.ui.navigation.Screen
 import dev.asfakul.yumeiro.ui.screens.extras.InboxScreen
@@ -67,7 +70,6 @@ import dev.asfakul.yumeiro.ui.theme.MotionPreset
 import dev.asfakul.yumeiro.ui.theme.ThemeSettings
 import dev.asfakul.yumeiro.ui.theme.YumeiroMotion
 import dev.asfakul.yumeiro.ui.viewmodel.MainViewModel
-import dev.asfakul.yumeiro.update.ui.UpdateHost
 import kotlinx.coroutines.CancellationException
 
 @Composable
@@ -78,6 +80,8 @@ fun MTPlayerApp(viewModel: MainViewModel) {
 
     val motion by ThemeSettings.motion.collectAsState()
     var activeTab by remember { mutableStateOf(Screen.Home.route) }
+    var activeDetailItem by remember { mutableStateOf<OnlineItem?>(null) }
+    var settingsInSubpage by remember { mutableStateOf(false) }
     val subStack = remember { mutableStateListOf<String>() }
     var lastStackDepth by remember { mutableIntStateOf(0) }
     var backProgress by remember { mutableFloatStateOf(0f) }
@@ -117,7 +121,11 @@ fun MTPlayerApp(viewModel: MainViewModel) {
         }
     }
 
-    BackHandler(enabled = subStack.isEmpty() && activeTab != Screen.Home.route) {
+    BackHandler(enabled = activeDetailItem != null) {
+        activeDetailItem = null
+    }
+
+    BackHandler(enabled = activeDetailItem == null && subStack.isEmpty() && activeTab != Screen.Home.route) {
         activeTab = Screen.Home.route
     }
 
@@ -193,10 +201,12 @@ fun MTPlayerApp(viewModel: MainViewModel) {
                             onOpenSources = { pushSub("sources") },
                             onOpenOnline = { pushSub("online") },
                             onOpenSearch = { pushSub(Screen.Search.route) },
+                            onOpenDetail = { activeDetailItem = it },
                         )
                         Screen.Library.route -> YumeiroWatchlistScreen(
                             onOpenSearch = { pushSub(Screen.Search.route) },
                             onOpenOnline = { pushSub("online") },
+                            onOpenDetail = { activeDetailItem = it },
                         )
                         else -> SettingsScreen(
                             onBackClick = { activeTab = Screen.Home.route },
@@ -204,6 +214,7 @@ fun MTPlayerApp(viewModel: MainViewModel) {
                             onClearWatchHistory = { viewModel.clearWatchHistory() },
                             onClearListeningHistory = { viewModel.clearListeningHistory() },
                             onOpenPage = { route -> pushSub(route) },
+                            onSubpageChanged = { settingsInSubpage = it },
                             showBack = false,
                         )
                     }
@@ -228,6 +239,7 @@ fun MTPlayerApp(viewModel: MainViewModel) {
                                 onBack = popSub,
                                 onOpenSources = { pushSub("sources") },
                                 onOpenOnline = { pushSub("online") },
+                                onOpenDetail = { activeDetailItem = it },
                             )
                             sub == "live_tv" -> StreamScreen(
                                 modifier = Modifier.statusBarsPadding(),
@@ -277,9 +289,9 @@ fun MTPlayerApp(viewModel: MainViewModel) {
             }
         }
 
-        // Edge-to-Edge Expanding Floating Capsule Bottom Dock (Hidden on Subpages & Player)
+        // Compact, Reactive Floating Dock + Detached Search FAB (Hidden on ALL Subpages, Detail & Player)
         AnimatedVisibility(
-            visible = currentSub == null && activePlayingVideo == null,
+            visible = currentSub == null && !settingsInSubpage && activeDetailItem == null && activePlayingVideo == null,
             enter = slideInVertically(animationSpec = YumeiroMotion.fastSpatialSpec(motion)) { it } +
                 fadeIn(animationSpec = YumeiroMotion.fastEffectsSpec(motion)),
             exit = slideOutVertically(animationSpec = YumeiroMotion.fastSpatialSpec(motion)) { it } +
@@ -289,6 +301,14 @@ fun MTPlayerApp(viewModel: MainViewModel) {
             YumeiroFloatingDock(
                 currentRoute = activeTab,
                 onSelectRoute = { activeTab = it },
+                onOpenSearch = { pushSub(Screen.Search.route) },
+            )
+        }
+
+        activeDetailItem?.let { detailItem ->
+            GoogleTvDetailScreen(
+                item = detailItem,
+                onBack = { activeDetailItem = null },
             )
         }
 
@@ -308,6 +328,6 @@ fun MTPlayerApp(viewModel: MainViewModel) {
 
         UniversalAddHost()
         ExtensionReviewHost()
-        UpdateHost()
+        AppMessageHost(bottomPadding = 96.dp)
     }
 }

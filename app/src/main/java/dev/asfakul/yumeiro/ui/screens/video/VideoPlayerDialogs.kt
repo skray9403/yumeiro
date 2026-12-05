@@ -760,7 +760,7 @@ fun VideoInfoDialog(
                 Text(
                     text = "Video details",
                     style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary,
+                    color = Color(0xFFF4F6FA),
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -877,14 +877,14 @@ private fun InfoRow(label: String, value: String) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
-            color = TextSecondary,
-            modifier = Modifier.width(100.dp)
+            color = Color(0xFFA6B0C4),
+            modifier = Modifier.width(108.dp)
         )
         Text(
             text = value,
             style = MaterialTheme.typography.bodySmall,
-            color = TextPrimary,
-            fontWeight = FontWeight.Medium,
+            color = Color(0xFFF4F6FA),
+            fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1f)
         )
     }

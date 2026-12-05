@@ -88,6 +88,32 @@ object OnlineSession {
     private val gather = Dispatchers.Default.limitedParallelism(1)
     private var lastFailoverAt = 0L
     private var failoverJob: kotlinx.coroutines.Job? = null
+    private val _tryingIndex = MutableStateFlow(-1)
+    /** Index of the server currently being probed/retried (highlighted in portrait server list). */
+    val tryingIndex: StateFlow<Int> = _tryingIndex.asStateFlow()
+
+    private val prefetchedDetails = java.util.concurrent.ConcurrentHashMap<String, OnlineDetail>()
+    private var prefetchJob: kotlinx.coroutines.Job? = null
+
+    fun cachedDetail(item: OnlineItem): OnlineDetail? = prefetchedDetails[item.key]
+
+    fun cacheDetail(item: OnlineItem, detail: OnlineDetail) { prefetchedDetails[item.key] = detail }
+
+    /** Pre-loads detail metadata in the background so GoogleTvDetailScreen opens instantaneously. */
+    fun prefetchItem(context: Context, item: OnlineItem, onLoaded: (OnlineDetail?) -> Unit = {}) {
+        prefetchedDetails[item.key]?.let {
+            onLoaded(it)
+            return
+        }
+        val app = context.applicationContext
+        prefetchJob?.cancel()
+        prefetchJob = scope.launch {
+            val provider = kotlinx.coroutines.withContext(Dispatchers.Default) { ExtensionManager.provider(item.api) }
+            val detail = provider?.let { pr -> runCatching { OnlineRepository.load(pr, item.url) }.getOrNull() }
+            if (detail != null) prefetchedDetails[item.key] = detail
+            onLoaded(detail)
+        }
+    }
     private const val FAILOVER_GAP_MS = 900L
     private const val PUBLISH_GAP_MS = 700L
     private val _state = MutableStateFlow<State?>(null)
@@ -329,6 +355,7 @@ object OnlineSession {
     }
 
     private fun playCurrent(context: Context, linkIndex: Int, resumeMs: Long?) {
+        _tryingIndex.value = -1
         val s = _state.value ?: return
         val link = s.links.getOrNull(linkIndex) ?: return
         val data = s.data ?: return
@@ -363,6 +390,7 @@ object OnlineSession {
         // the pick and replace it; and the picked link gets a fresh chance (it may have failed before),
         // so when it is dead the normal rotation moves on from it again.
         failoverJob?.cancel(); failoverJob = null
+        _tryingIndex.value = linkIndex
         val picked = s.links[linkIndex].url
         if (picked in s.failed) _state.update { cur -> cur?.copy(failed = cur.failed - picked) }
         playCurrent(context.applicationContext, linkIndex, positionMs)
@@ -395,6 +423,7 @@ object OnlineSession {
         val next = s.links.indices.firstOrNull { it != s.linkIndex && s.links[it].url !in failed }
         if (next != null) {
             _state.update { cur -> (cur ?: s).copy(failed = failed) }
+            _tryingIndex.value = next
             Log.w(TAG, "failover → ${s.links[next].name}")
             // Dead links can fail within milliseconds of each other; tearing players down and up
             // that fast starved the main thread (ANR / force close). Space failovers out.
@@ -523,7 +552,7 @@ object OnlineSession {
 
     /** The player closed, or the user cancelled resolving. */
     fun end() {
-        job?.cancel(); job = null; failoverJob?.cancel(); failoverJob = null
+        job?.cancel(); job = null; failoverJob?.cancel(); failoverJob = null; _tryingIndex.value = -1
         ended = _state.value?.takeIf { it.videoId != null }
         _state.value = null
     }

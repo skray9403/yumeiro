@@ -9,15 +9,6 @@ name: Release
 #      release-Yumeiro-v<version>.apk (GitHub adds the source .zip / .tar.gz automatically)
 
 on:
-  push:
-    branches: [main]
-    # Only app changes ship a release; docs, data sources and workflow edits don't.
-    paths:
-      - "app/**"
-      - "gradle/**"
-      - "*.gradle.kts"
-      - "gradle.properties"
-      - ".github/release-signing-cert.sha256"
   workflow_dispatch:
     inputs:
       bump:

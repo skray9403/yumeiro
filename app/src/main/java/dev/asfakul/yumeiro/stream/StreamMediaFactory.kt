@@ -82,7 +82,8 @@ object StreamMediaFactory {
         // player was created still gets its Referer / Cookie / token headers.
         val http = RequestAwareHttpFactory(appContext, defaultUa) { StreamRepository.requestFor(uriNow()) }
         // HLS playlists pass through the ad-break filter (the mid-stream "black screen" ads).
-        val adFilter = AdFilterDataSource.Factory(DefaultDataSource.Factory(appContext, http))
+        val cachedHttp = StreamCache.wrap(appContext, http)
+        val adFilter = AdFilterDataSource.Factory(DefaultDataSource.Factory(appContext, cachedHttp))
         val dataSourceFactory: DataSource.Factory = SafeSubtitleDataSource.Factory(adFilter)
         val defaultDrm = DefaultDrmSessionManagerProvider().apply { setDrmHttpDataSourceFactory(http) }
         // Progressive files without a seek index (MP3/AAC/AMR streams, some TS) used to be

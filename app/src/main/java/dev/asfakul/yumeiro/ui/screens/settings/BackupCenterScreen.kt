@@ -9,7 +9,17 @@ import android.Manifest
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.derivedStateOf
+import dev.asfakul.yumeiro.ui.theme.LocalMtPalette
+import dev.asfakul.yumeiro.ui.theme.TopScrollFeather
+import dev.asfakul.yumeiro.ui.theme.YumeiroSplitButtonGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -128,14 +138,23 @@ fun BackupScreen(onBack: () -> Unit) {
     }
     val storage = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh++ }
 
-    Column(Modifier.fillMaxSize()) {
+    val pageBg = MaterialTheme.colorScheme.background
+    val scrollState = dev.asfakul.yumeiro.ui.components.ScrollMemory.scroll("backup")
+    val scrolled by remember { derivedStateOf { scrollState.value > 14 } }
+
+    Column(Modifier.fillMaxSize().background(pageBg)) {
         SubPageHeader(title = "Backup, storage & reset", onBack = onBack)
         if (busy != null) {
             LinearProgressIndicator(color = SpotifyGreen, trackColor = GlassFill, modifier = Modifier.fillMaxWidth().testTag("backup_busy"))
         }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
         Column(
-            Modifier.verticalScroll(dev.asfakul.yumeiro.ui.components.ScrollMemory.scroll("backup"))
-                .padding(horizontal = 16.dp).padding(bottom = 48.dp),
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 48.dp),
         ) {
             busy?.let { Text("$it…", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
 
@@ -287,6 +306,12 @@ fun BackupScreen(onBack: () -> Unit) {
                 color = TextTertiary, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp),
             )
         }
+        TopScrollFeather(
+            visible = scrolled,
+            color = pageBg,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+        }
     }
 
     preview?.let { (info, open) ->
@@ -400,11 +425,18 @@ private fun RestoreDialog(info: Backup.Info, onDismiss: () -> Unit, onRestore: (
 
 @Composable
 private fun Block(title: String, hint: String?, content: @Composable () -> Unit) {
-    Text(title, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.padding(top = 18.dp))
-    if (hint != null) Text(hint, color = TextTertiary, fontSize = 12.sp, lineHeight = 16.sp)
+    val palette = LocalMtPalette.current
+    val cardBg = if (palette.isDark) androidx.compose.ui.graphics.Color(0xFF1B1E27) else androidx.compose.ui.graphics.Color(0xFFFFFFFF)
+    val borderColor = if (palette.isDark) androidx.compose.ui.graphics.Color.White.copy(alpha = 0.08f) else androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.06f)
+    Text(title, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.padding(top = 18.dp, start = 4.dp))
+    if (hint != null) Text(hint, color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(start = 4.dp, top = 2.dp))
     Spacer(Modifier.height(8.dp))
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = GlassFill)) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) { content() }
+    Surface(
+        modifier = Modifier.fillMaxWidth().border(1.dp, borderColor, RoundedCornerShape(24.dp)),
+        shape = RoundedCornerShape(24.dp),
+        color = cardBg,
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) { content() }
     }
 }
 
@@ -439,24 +471,15 @@ private fun RadioRow(title: String, hint: String, selected: Boolean, tag: String
 /** A label with a few chips (the chosen one filled), for small fixed choices. */
 @Composable
 private fun ChoiceRow(title: String, options: List<Pair<Int, String>>, value: Int, tag: String, enabled: Boolean, onPick: (Int) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag(tag)) {
-        Text(title, color = if (enabled) TextPrimary else TextTertiary, fontSize = 14.sp)
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            options.forEach { (v, label) ->
-                val on = v == value
-                if (on) {
-                    Button(onClick = { onPick(v) }, enabled = enabled, shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = SpotifyGreen, contentColor = OnAccent),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        modifier = Modifier.heightIn(min = 36.dp).testTag("${tag}_$v")) { Text(label, fontSize = 12.sp, maxLines = 1) }
-                } else {
-                    OutlinedButton(onClick = { onPick(v) }, enabled = enabled, shape = RoundedCornerShape(16.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        modifier = Modifier.heightIn(min = 36.dp).testTag("${tag}_$v")) { Text(label, fontSize = 12.sp, maxLines = 1) }
-                }
-            }
-        }
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag(tag)) {
+        Text(title, color = if (enabled) TextPrimary else TextTertiary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(8.dp))
+        val selectedIndex = options.indexOfFirst { it.first == value }.coerceAtLeast(0)
+        YumeiroSplitButtonGroup(
+            labels = options.map { it.second },
+            selectedIndex = selectedIndex,
+            onSelect = { idx -> if (enabled) onPick(options[idx].first) },
+        )
     }
 }
 

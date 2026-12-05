@@ -39,14 +39,12 @@ class MTApplication : Application(), ImageLoaderFactory {
         dev.asfakul.yumeiro.startup.PrefsWarmup.start(this)
         runCatching { dev.asfakul.yumeiro.online.ExtensionGuard.install() }
         // Round 2: crash reports are written to the phone (Settings → Crash reports) before anything else can fail.
-        runCatching { dev.asfakul.yumeiro.diagnostics.CrashLog.install(this) }
         dev.asfakul.yumeiro.cache.DataCache.init(this)
         DeviceClass.init(this)
         // FINAL-17 (ADR-049): a full disk inside WorkManager's own threads no longer takes the app down.
         dev.asfakul.yumeiro.diagnostics.DiskFullGuard.install()
         dev.asfakul.yumeiro.security.Privacy.load(this)
         // Foreground/background tracking for seamless (Messenger-style) background updates.
-        dev.asfakul.yumeiro.update.AppVisibility.install(this)
         // Round 2: thermal status + battery saver slow polling and extension work down.
         runCatching { dev.asfakul.yumeiro.player.HeatGuard.install(this) }
         runCatching { dev.asfakul.yumeiro.online.AccessLadder.attach(this) }
@@ -61,12 +59,9 @@ class MTApplication : Application(), ImageLoaderFactory {
         dev.asfakul.yumeiro.stream.TeraBoxApi.cookieSource = { url -> runCatching { android.webkit.CookieManager.getInstance().getCookie(url) }.getOrNull() }
         runCatching { dev.asfakul.yumeiro.notify.AppNotifier.ensureChannels(this) }
         runCatching { dev.asfakul.yumeiro.network.Connectivity.start(this) }
-        runCatching { dev.asfakul.yumeiro.player.AudioQuality.init(this) }
         runCatching { dev.asfakul.yumeiro.player.VideoPrefs.init(this) }
         runCatching { dev.asfakul.yumeiro.stream.TorrentSettings.init(this) }
         // R15: memory / thread breadcrumbs for crash reports, StrictMode in debug builds.
-        runCatching { dev.asfakul.yumeiro.diagnostics.MemoryWatch.install(this) }
-        runCatching { dev.asfakul.yumeiro.diagnostics.DevStrictMode.install() }
         // R15: everything below touches disk, Firebase or WorkManager and used to run on the main
         // thread before the first frame. None of it is needed to draw the first screen.
         Thread({
@@ -77,9 +72,7 @@ class MTApplication : Application(), ImageLoaderFactory {
             runCatching { dev.asfakul.yumeiro.sources.Bridges.start(app) }
             runCatching { dev.asfakul.yumeiro.text.RegexWarmup.run() }
             // Feed (new playlists / news) and occasional suggestions (each switchable in Settings).
-            runCatching { dev.asfakul.yumeiro.notify.DiscoveryWorker.schedule(app) }
             // Instant notices (FCM): set up Firebase from BuildConfig and sync registration/topics in the background.
-            runCatching { dev.asfakul.yumeiro.notify.FcmPush.start(app) }
             runCatching { dev.asfakul.yumeiro.backup.AutoBackupWorker.schedule(app) }
             // Time limits for saved pages and website cookies.
             runCatching { dev.asfakul.yumeiro.cache.DataCache.runJanitor(app) }
@@ -88,14 +81,12 @@ class MTApplication : Application(), ImageLoaderFactory {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        runCatching { dev.asfakul.yumeiro.diagnostics.MemoryWatch.onTrim(this, level) }
         // A closed player kept for its short reopen grace goes at once when memory is tight.
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) runCatching { dev.asfakul.yumeiro.player.PlaybackSession.releaseIfDetached() }
     }
 
     override fun onLowMemory() {
         super.onLowMemory()
-        runCatching { dev.asfakul.yumeiro.diagnostics.MemoryWatch.onTrim(this, android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE) }
     }
 
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)

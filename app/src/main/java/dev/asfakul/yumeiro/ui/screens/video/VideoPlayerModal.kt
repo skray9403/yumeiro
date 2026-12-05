@@ -71,6 +71,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -1647,11 +1648,23 @@ private fun VideoPlayerModalContent(
     val docked = watchPage != null && !isFullscreen && !hideChrome && !isLandscapeNow
     // The user's own theme (Settings → Appearance) for everything that is not drawn over video.
     val appPalette = dev.asfakul.yumeiro.ui.theme.LocalAppPalette.current ?: dev.asfakul.yumeiro.ui.theme.LocalMtPalette.current
-    // Docked on a light theme the status bar sits on the light page: use dark icons there.
+    // 8-second silent-stall watchdog: auto-failover to next mirror if stream stalls silently in BUFFERING.
+    LaunchedEffect(video.id, isBuffering, playerError, isEnded) {
+        if (isBuffering && onFatalError != null && playerError == null && !isEnded) {
+            val startPos = exoPlayer.currentPosition
+            kotlinx.coroutines.delay(8_000L)
+            if (exoPlayer.playbackState == Player.STATE_BUFFERING && exoPlayer.currentPosition == startPos) {
+                onFatalError(startPos.coerceAtLeast(video.playbackPositionMs))
+            }
+        }
+    }
+
+    // Status bar sits over the dark player top, so always keep status bar icons light;
+    // navigation bar matches the page background beneath the video.
     LaunchedEffect(docked, appPalette.isDark) {
         activity?.window?.let { win ->
             val c = WindowCompat.getInsetsController(win, win.decorView)
-            c.isAppearanceLightStatusBars = docked && !appPalette.isDark
+            c.isAppearanceLightStatusBars = false
             c.isAppearanceLightNavigationBars = docked && !appPalette.isDark
         }
     }
@@ -1666,17 +1679,15 @@ private fun VideoPlayerModalContent(
                 .focusGroup() else Modifier)
             .fillMaxSize()
             .background(if (docked) appPalette.background else Color.Black)
-            .then(if (!isFullscreen && !hideChrome) Modifier.systemBarsPadding() else Modifier)
     ) {
-    if (docked) {
-        // Watch page order: app bar (Yumeiro) → player → details / episodes.
-        dev.asfakul.yumeiro.ui.theme.AppThemeLayer {
-            dev.asfakul.yumeiro.ui.screens.watch.PlayerBrandBar(
-                onMinimize = leavePlayer,
-                onClose = onClose,
-                minimizeLabel = if (backAction == PlayerSettings.BackAction.CLOSE || onMinimize == null) "Close player" else "Minimize player",
-            )
-        }
+    if (docked && !isFullscreen && !hideChrome) {
+        // Dark status-bar spacer directly above the 16:9 video (no white PlayerBrandBar, no bottom gesture cutoff).
+        Spacer(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color.Black)
+                .statusBarsPadding()
+        )
     }
     // FINAL-49: the player surface and its controls are a separate composable lambda, not inline in
     // VideoPlayerModalContent. Inline, that one dex method needed 262 registers and R8 (AGP 9.5.1)

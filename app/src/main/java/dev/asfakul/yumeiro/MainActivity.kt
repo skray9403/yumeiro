@@ -23,8 +23,6 @@ import dev.asfakul.yumeiro.ui.screens.MTPlayerApp
 import dev.asfakul.yumeiro.ui.theme.MTPlayerTheme
 import dev.asfakul.yumeiro.ui.theme.rememberMtPalette
 import dev.asfakul.yumeiro.ui.viewmodel.MainViewModel
-import dev.asfakul.yumeiro.update.UpdateManager
-import dev.asfakul.yumeiro.update.UpdateNotifier
 
 /**
  * Extends CloudStream's compatible MainActivity (an AppCompatActivity) so extensions can show their
@@ -50,8 +48,6 @@ class MainActivity : androidx.appcompat.app.AppCompatActivity() {
 
         // Background update check on app open (once per process; restores running downloads).
         // Re-signed / repackaged copies never auto-update (official APKs could not install over them).
-        val unofficial = dev.asfakul.yumeiro.security.IntegrityGuard.isUnofficial(this)
-        UpdateManager.get(this).onAppStart(autoCheckAllowedForBuild = BuildConfig.AUTO_UPDATE_CHECK && !unofficial)
         handleIntent(intent)
 
         // PR-1: decided before the first frame, so nothing of the app is drawn (or reachable with the
@@ -111,11 +107,6 @@ class MainActivity : androidx.appcompat.app.AppCompatActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
-        if (intent?.action == UpdateNotifier.ACTION_OPEN_UPDATE) {
-            // Opened from the "update ready" notification: bring the update dialog back.
-            UpdateManager.get(this).showDialog()
-            return
-        }
         dev.asfakul.yumeiro.widget.ContinueWidget.itemFrom(intent)?.let { dev.asfakul.yumeiro.widget.TitleNav.open(it); return }
         IncomingMedia.handle(this, intent)
     }

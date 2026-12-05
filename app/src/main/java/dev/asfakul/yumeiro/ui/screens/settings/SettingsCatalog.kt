@@ -28,7 +28,7 @@ object SettingsCatalog {
         APPEARANCE(
             Group.APPEARANCE,
             "Display & theme",
-            "System, Light, or Dark theme with pastel top wash",
+            "System, Light, or Dark theme & Material You",
             listOf("theme", "dark", "light", "system", "material you", "dynamic", "color", "colour", "appearance"),
             settings = listOf("Theme", "System", "Light", "Dark", "Material You"),
         ),
@@ -141,18 +141,6 @@ object SettingsCatalog {
             route = "backup",
         ),
 
-        UPDATES(
-            Group.ABOUT,
-            "Updates",
-            "Check for new versions of Yumeiro",
-            listOf("update", "version", "release", "changelog"),
-        ),
-        CRASHES(
-            Group.ABOUT,
-            "Crash reports",
-            "View and export local diagnostic logs",
-            listOf("crash", "log", "bug", "diagnostics"),
-        ),
         ABOUT(
             Group.ABOUT,
             "About Yumeiro",

@@ -6,14 +6,14 @@ package dev.asfakul.yumeiro.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -27,8 +27,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,13 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,138 +55,178 @@ import dev.asfakul.yumeiro.ui.theme.ThemeSettings
 import dev.asfakul.yumeiro.ui.theme.YumeiroMotion
 
 /**
- * Compact floating capsule bottom bar:
- * - Selected tab expands smoothly with active MotionPreset to show Icon + Label inside a tonal pill.
- * - Unselected tabs collapse cleanly to Icon-only circular targets.
+ * Compact, theme-aware, reactive 3-tab floating capsule dock paired with a detached
+ * circular Google Photos-style Search FAB on the right.
  */
 @Composable
 fun YumeiroFloatingDock(
     currentRoute: String,
     onSelectRoute: (String) -> Unit,
+    onOpenSearch: () -> Unit,
     modifier: Modifier = Modifier,
-    items: List<BottomNavItem> = bottomNavItems,
 ) {
     val palette = LocalMtPalette.current
     val motion by ThemeSettings.motion.collectAsState()
-    val haptic = LocalHapticFeedback.current
 
-    val capsuleBg = if (palette.isDark) Color(0xF21C141C) else Color(0xFF26141E)
-    val capsuleBorder = if (palette.isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.09f)
-    val activePillBg = if (palette.isDark) Color(0xFF5E3B52) else Color(0xFF623C50)
-    val activeContent = Color(0xFFFFF2F8)
-    val inactiveContent = Color(0xBFF6DCEA)
+    val dockBg = if (palette.isDark) Color(0xEE1B1D22) else Color(0xF5F4F2EC)
+    val dockBorder = if (palette.isDark) Color.White.copy(alpha = 0.10f) else Color(0xFF171715).copy(alpha = 0.10f)
+    val fabIconColor = if (palette.isDark) Color(0xFFF3F4F6) else Color(0xFF171715)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(bottom = 14.dp)
-            .testTag("yumeiro_floating_dock"),
+            .padding(bottom = 14.dp, start = 16.dp, end = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Surface(
-            shape = CircleShape,
-            color = capsuleBg,
-            shadowElevation = 14.dp,
-            tonalElevation = 0.dp,
-            modifier = Modifier
-                .height(60.dp)
-                .border(1.dp, capsuleBorder, CircleShape),
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
+            Surface(
                 modifier = Modifier
-                    .padding(horizontal = 6.dp, vertical = 6.dp)
-                    .animateContentSize(animationSpec = YumeiroMotion.defaultSpatialSpec(motion)),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .wrapContentWidth()
+                    .height(54.dp)
+                    .testTag("yumeiro_floating_dock"),
+                shape = RoundedCornerShape(999.dp),
+                color = dockBg,
+                border = BorderStroke(1.dp, dockBorder),
+                shadowElevation = if (palette.isDark) 12.dp else 8.dp,
             ) {
-                items.forEach { item ->
-                    val isSelected = currentRoute == item.route
-                    val interaction = remember { MutableInteractionSource() }
-                    val pressed by interaction.collectIsPressedAsState()
-
-                    val pressScale by animateFloatAsState(
-                        targetValue = if (pressed) 0.92f else 1f,
-                        animationSpec = YumeiroMotion.fastSpatialSpec(motion),
-                        label = "dockPress",
-                    )
-                    val iconScale by animateFloatAsState(
-                        targetValue = if (isSelected) 1.08f else 1f,
-                        animationSpec = YumeiroMotion.defaultSpatialSpec(motion),
-                        label = "dockIconScale",
-                    )
-                    val bgColor by animateColorAsState(
-                        targetValue = if (isSelected) activePillBg else Color.Transparent,
-                        animationSpec = YumeiroMotion.defaultEffectsSpec(motion),
-                        label = "dockBg",
-                    )
-                    val contentColor by animateColorAsState(
-                        targetValue = if (isSelected) activeContent else inactiveContent,
-                        animationSpec = YumeiroMotion.defaultEffectsSpec(motion),
-                        label = "dockTint",
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .height(48.dp)
-                            .widthIn(min = 48.dp)
-                            .graphicsLayer {
-                                scaleX = pressScale
-                                scaleY = pressScale
-                            }
-                            .clip(CircleShape)
-                            .background(bgColor, CircleShape)
-                            .clickable(
-                                interactionSource = interaction,
-                                indication = null,
-                                role = Role.Tab,
-                            ) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                if (!isSelected) onSelectRoute(item.route)
-                            }
-                            .padding(horizontal = if (isSelected) 18.dp else 13.dp)
-                            .semantics {
-                                selected = isSelected
-                                contentDescription = item.label
-                            }
-                            .testTag(item.testTag),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(
-                            imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
-                            contentDescription = null,
-                            tint = contentColor,
-                            modifier = Modifier
-                                .size(21.dp)
-                                .graphicsLayer {
-                                    scaleX = iconScale
-                                    scaleY = iconScale
-                                },
+                Row(
+                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    bottomNavItems.forEach { item ->
+                        DockCapsuleItem(
+                            item = item,
+                            selected = currentRoute == item.route,
+                            isDark = palette.isDark,
+                            onClick = { onSelectRoute(item.route) },
                         )
-                        AnimatedVisibility(
-                            visible = isSelected,
-                            enter = expandHorizontally(
-                                animationSpec = YumeiroMotion.defaultSpatialSpec(motion),
-                                expandFrom = Alignment.Start,
-                            ) + fadeIn(animationSpec = YumeiroMotion.fastEffectsSpec(motion)),
-                            exit = shrinkHorizontally(
-                                animationSpec = YumeiroMotion.fastSpatialSpec(motion),
-                                shrinkTowards = Alignment.Start,
-                            ) + fadeOut(animationSpec = YumeiroMotion.fastEffectsSpec(motion)),
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Spacer(Modifier.width(7.dp))
-                                Text(
-                                    text = item.label,
-                                    color = contentColor,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
                     }
+                }
+            }
+
+            // Detached circular Search FAB (Google Photos expanding trigger)
+            val fabInteraction = remember { MutableInteractionSource() }
+            val fabPressed by fabInteraction.collectIsPressedAsState()
+            val fabScale by animateFloatAsState(
+                targetValue = if (fabPressed) 0.88f else 1f,
+                animationSpec = YumeiroMotion.fastSpatialSpec(motion),
+                label = "search_fab_scale",
+            )
+            Surface(
+                modifier = Modifier
+                    .size(54.dp)
+                    .graphicsLayer {
+                        scaleX = fabScale
+                        scaleY = fabScale
+                    }
+                    .clip(CircleShape)
+                    .clickable(
+                        interactionSource = fabInteraction,
+                        indication = null,
+                        onClick = onOpenSearch,
+                    )
+                    .testTag("dock_search_fab"),
+                shape = CircleShape,
+                color = dockBg,
+                border = BorderStroke(1.dp, dockBorder),
+                shadowElevation = if (palette.isDark) 12.dp else 8.dp,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = "Universal Search",
+                        tint = fabIconColor,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DockCapsuleItem(
+    item: BottomNavItem,
+    selected: Boolean,
+    isDark: Boolean,
+    onClick: () -> Unit,
+) {
+    val motion by ThemeSettings.motion.collectAsState()
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.88f else 1f,
+        animationSpec = YumeiroMotion.fastSpatialSpec(motion),
+        label = "dock_item_scale_${item.route}",
+    )
+
+    val activePillBg = if (isDark) Color(0xFFE2E6DC) else Color(0xFF2F332B)
+    val activeContentColor = if (isDark) Color(0xFF141612) else Color.White
+    val inactiveContentColor = if (isDark) Color(0xFF9DA4B2) else Color(0xFF575650)
+
+    val pillColor by animateColorAsState(
+        targetValue = if (selected) activePillBg else Color.Transparent,
+        animationSpec = YumeiroMotion.fastEffectsSpec(motion),
+        label = "dock_pill_color_${item.route}",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) activeContentColor else inactiveContentColor,
+        animationSpec = YumeiroMotion.fastEffectsSpec(motion),
+        label = "dock_content_color_${item.route}",
+    )
+    val hPad by animateDpAsState(
+        targetValue = if (selected) 15.dp else 11.dp,
+        animationSpec = YumeiroMotion.defaultSpatialSpec(motion),
+        label = "dock_hpad_${item.route}",
+    )
+
+    Box(
+        modifier = Modifier
+            .height(44.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(RoundedCornerShape(999.dp))
+            .background(pillColor)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(horizontal = hPad)
+            .testTag(item.testTag),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                contentDescription = item.label,
+                tint = contentColor,
+                modifier = Modifier.size(20.dp),
+            )
+            AnimatedVisibility(
+                visible = selected,
+                enter = expandHorizontally(animationSpec = YumeiroMotion.defaultSpatialSpec(motion)) +
+                    fadeIn(animationSpec = YumeiroMotion.fastEffectsSpec(motion)),
+                exit = shrinkHorizontally(animationSpec = YumeiroMotion.fastSpatialSpec(motion)) +
+                    fadeOut(animationSpec = YumeiroMotion.fastEffectsSpec(motion)),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = item.label,
+                        color = contentColor,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                    )
                 }
             }
         }

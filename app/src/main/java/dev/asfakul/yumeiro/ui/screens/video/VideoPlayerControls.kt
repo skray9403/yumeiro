@@ -17,6 +17,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -486,6 +489,14 @@ private fun VideoPlayerMoreMenu(
             }
         }
         if (open) {
+            val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+            val isLandscape = cfg.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            val maxSheetHeight = if (isLandscape) {
+                (cfg.screenHeightDp.dp * 0.72f).coerceAtLeast(220.dp)
+            } else {
+                // Keep overflow sheet strictly below the 16:9 portrait video viewport and scroll internally.
+                (cfg.screenHeightDp.dp - (cfg.screenWidthDp.dp * 9f / 16f) - 64.dp).coerceAtLeast(260.dp)
+            }
             androidx.compose.material3.ModalBottomSheet(
                 onDismissRequest = { open = false },
                 containerColor = Color(0xFF151821),
@@ -495,33 +506,57 @@ private fun VideoPlayerMoreMenu(
                 @Composable
                 fun sheetRow(label: String, tag: String, icon: androidx.compose.ui.graphics.vector.ImageVector, trailing: String? = null, onClick: () -> Unit) {
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color.White.copy(alpha = 0.06f),
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color.White.copy(alpha = 0.07f),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
+                            .heightIn(min = 56.dp)
+                            .clip(RoundedCornerShape(18.dp))
                             .clickable { open = false; onClick() }
                             .testTag(tag),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
-                            Icon(icon, contentDescription = null, tint = Color(0xFFE5B8D4), modifier = Modifier.size(20.dp))
-                            Text(label, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                            trailing?.let { Text(it, color = Color(0xFFE5B8D4), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold) }
+                            Icon(icon, contentDescription = null, tint = Color(0xFFE5B8D4), modifier = Modifier.size(22.dp))
+                            Text(
+                                text = label,
+                                color = Color(0xFFF4F6FA),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            trailing?.let {
+                                Text(
+                                    text = it,
+                                    color = Color(0xFFE5B8D4),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
                         }
                     }
                 }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(max = maxSheetHeight)
+                        .verticalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp)
-                        .padding(bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                        .padding(bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("Playback controls", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
+                    Text(
+                        "Playback controls",
+                        color = Color(0xFFF4F6FA),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                    )
                     overflow.forEach { c ->
                         when (c) {
                             dev.asfakul.yumeiro.player.VideoPrefs.Control.QUALITY ->

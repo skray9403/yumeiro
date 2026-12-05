@@ -32,19 +32,16 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,7 +61,6 @@ import dev.asfakul.yumeiro.stream.StreamRepository
 import dev.asfakul.yumeiro.ui.theme.LocalAppPalette
 import dev.asfakul.yumeiro.ui.theme.LocalMtPalette
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ColumnScope.PortraitPlayerWatchDeck(
     video: VideoItem,
@@ -74,11 +70,10 @@ fun ColumnScope.PortraitPlayerWatchDeck(
     val appCtx = remember(context) { context.applicationContext }
     val palette = LocalAppPalette.current ?: LocalMtPalette.current
     val session by OnlineSession.state.collectAsState()
+    val tryingIndex by OnlineSession.tryingIndex.collectAsState()
     val marks by OnlineBookmarks.marks.collectAsState()
     val downloaderPkg by DownloaderPrefs.selectedPkg.collectAsState()
     val fastStart by DownloaderPrefs.fastStart.collectAsState()
-
-    var showServerSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         DownloaderPrefs.init(appCtx)
@@ -90,9 +85,9 @@ fun ColumnScope.PortraitPlayerWatchDeck(
     val detail = onlineState?.detail
     val isSaved = detail?.let { marks["${it.api}|${it.url}"]?.watchLater == true } == true
 
-    val bg = if (palette.isDark) Color(0xFF101218) else Color(0xFFF3F3EE)
-    val cardBg = if (palette.isDark) Color(0xFF1B1E27) else Color.White
-    val borderColor = if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+    val bg = if (palette.isDark) Color(0xFF101218) else Color(0xFFF5F4EF)
+    val cardBg = if (palette.isDark) Color(0xFF1A1D26) else Color(0xFFFFFFFF)
+    val borderColor = if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.07f)
     val primaryText = if (palette.isDark) Color(0xFFF4F6FB) else Color(0xFF191B20)
     val secondaryText = if (palette.isDark) Color(0xFF9BA4B8) else Color(0xFF5C616C)
 
@@ -123,13 +118,16 @@ fun ColumnScope.PortraitPlayerWatchDeck(
                         modifier = Modifier.weight(1f),
                     )
                     val badgeLabel = onlineState?.api ?: video.folderName.ifBlank { "Stream" }
-                    Surface(shape = CircleShape, color = if (palette.isDark) Color(0x33E5B8D4) else Color(0x225E3850)) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (palette.isDark) Color(0xFF282D38) else Color(0xFFE6E4DC),
+                    ) {
                         Text(
                             text = badgeLabel,
-                            color = if (palette.isDark) Color(0xFFE5B8D4) else Color(0xFF5E3850),
+                            color = primaryText,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         )
                     }
                 }
@@ -151,24 +149,9 @@ fun ColumnScope.PortraitPlayerWatchDeck(
             }
         }
 
-        // Action Bar: Servers · ADM / 1DM Download · Watchlist · Fast-Start
+        // Quick Action Split Buttons: ADM / 1DM · Watchlist · Fast-Start
         item(key = "actions") {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DeckActionButton(
-                    icon = Icons.Outlined.Dns,
-                    label = if (onlineState != null) "Servers (${onlineState.links.size})" else "Servers",
-                    cardBg = cardBg,
-                    borderColor = borderColor,
-                    primaryText = primaryText,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    if (onlineState != null && onlineState.links.isNotEmpty()) {
-                        showServerSheet = true
-                    } else {
-                        Toast.makeText(context, "Single stream source active", Toast.LENGTH_SHORT).show()
-                    }
-                }
-
                 DeckActionButton(
                     icon = Icons.Outlined.Download,
                     label = "ADM / 1DM",
@@ -225,9 +208,129 @@ fun ColumnScope.PortraitPlayerWatchDeck(
                     DownloaderPrefs.setFastStart(appCtx, !fastStart)
                     Toast.makeText(
                         context,
-                        if (!fastStart) "Fast-Start 500ms buffer enabled for next stream" else "Standard 1500ms buffer enabled",
+                        if (!fastStart) "Fast-Start 500ms buffer enabled" else "Standard 1500ms buffer enabled",
                         Toast.LENGTH_SHORT,
                     ).show()
+                }
+            }
+        }
+
+        // Inline Live Server List (highlights whichever server is currently being tried or playing)
+        if (onlineState != null && onlineState.links.isNotEmpty()) {
+            val visibleLinks = onlineState.links.take(onlineState.shownLinks)
+            item(key = "srv_header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Icons.Outlined.Dns, contentDescription = null, tint = secondaryText, modifier = Modifier.size(16.dp))
+                    Text(
+                        text = "Servers (${visibleLinks.size})",
+                        color = primaryText,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    if (tryingIndex >= 0) {
+                        Text(
+                            text = "· Switching mirror…",
+                            color = if (palette.isDark) Color(0xFFFBBF24) else Color(0xFFB45309),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+
+            itemsIndexed(visibleLinks, key = { idx, link -> "srv_${idx}_${link.url}" }) { idx, link ->
+                val isTrying = idx == tryingIndex
+                val isPlaying = idx == onlineState.linkIndex && !isTrying
+                val rowBg = when {
+                    isTrying -> if (palette.isDark) Color(0xFF2D2516) else Color(0xFFFEF3C7)
+                    isPlaying -> if (palette.isDark) Color(0xFF222A22) else Color(0xFFE6EFE5)
+                    else -> cardBg
+                }
+                val rowBorder = when {
+                    isTrying -> if (palette.isDark) Color(0xFFF59E0B) else Color(0xFFD97706)
+                    isPlaying -> if (palette.isDark) Color(0xFF6EE7B7) else Color(0xFF2F5E39)
+                    else -> borderColor
+                }
+                val accentText = when {
+                    isTrying -> if (palette.isDark) Color(0xFFFCD34D) else Color(0xFFB45309)
+                    isPlaying -> if (palette.isDark) Color(0xFF86EFAC) else Color(0xFF1F512B)
+                    else -> secondaryText
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = rowBg,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(if (isTrying || isPlaying) 1.5.dp else 1.dp, rowBorder, RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable {
+                            if (!isPlaying && !isTrying) {
+                                OnlineSession.switchSource(appCtx, idx, player.positionMs())
+                            }
+                        },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = link.name.ifBlank { link.source.ifBlank { "Server ${idx + 1}" } },
+                                color = primaryText,
+                                fontWeight = if (isPlaying || isTrying) FontWeight.Bold else FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = listOfNotNull(
+                                    if (link.isHls) "HLS Adaptive" else if (link.isDash) "DASH" else "Direct",
+                                    link.quality.takeIf { it > 0 }?.let { "${it}p" },
+                                ).joinToString(" · "),
+                                color = secondaryText,
+                                fontSize = 11.5.sp,
+                            )
+                        }
+                        when {
+                            isTrying -> {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(14.dp),
+                                        strokeWidth = 2.dp,
+                                        color = accentText,
+                                    )
+                                    Text(
+                                        text = "Trying",
+                                        color = accentText,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
+                            isPlaying -> {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(Icons.Filled.Check, contentDescription = "Playing", tint = accentText, modifier = Modifier.size(16.dp))
+                                    Text(
+                                        text = "Playing",
+                                        color = accentText,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -240,19 +343,20 @@ fun ColumnScope.PortraitPlayerWatchDeck(
                     color = primaryText,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 6.dp),
                 )
             }
             itemsIndexed(onlineState.episodes) { idx, ep ->
                 val isCurrent = idx == onlineState.index
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = if (isCurrent) {
-                        if (palette.isDark) Color(0xFF2B2130) else Color(0xFFF3E4EE)
+                        if (palette.isDark) Color(0xFF262A34) else Color(0xFFE7E6DF)
                     } else cardBg,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, borderColor, RoundedCornerShape(18.dp))
-                        .clip(RoundedCornerShape(18.dp))
+                        .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(16.dp))
                         .clickable { if (!isCurrent) OnlineSession.playEpisode(appCtx, idx) },
                 ) {
                     Row(
@@ -263,7 +367,7 @@ fun ColumnScope.PortraitPlayerWatchDeck(
                         Icon(
                             imageVector = Icons.Filled.PlayArrow,
                             contentDescription = null,
-                            tint = if (isCurrent) Color(0xFFD946EF) else secondaryText,
+                            tint = if (isCurrent) primaryText else secondaryText,
                             modifier = Modifier.size(18.dp),
                         )
                         Column(Modifier.weight(1f)) {
@@ -274,67 +378,10 @@ fun ColumnScope.PortraitPlayerWatchDeck(
                             }
                         }
                         if (isCurrent) {
-                            Text("Playing", color = Color(0xFFD946EF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("Playing", color = primaryText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
-            }
-        }
-    }
-
-    // Server Switcher Bottom Sheet
-    if (showServerSheet && onlineState != null) {
-        ModalBottomSheet(
-            onDismissRequest = { showServerSheet = false },
-            containerColor = Color(0xFF161922),
-            contentColor = Color.White,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 18.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text("Switch Stream Server", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, color = Color.White)
-                Text("Tap any mirror to switch instantly at your current position", style = MaterialTheme.typography.bodySmall, color = Color(0xFF9BA4B8))
-                Spacer(Modifier.height(4.dp))
-                onlineState.links.take(onlineState.shownLinks).forEachIndexed { idx, link ->
-                    val active = idx == onlineState.linkIndex
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = if (active) Color(0x33D946EF) else Color.White.copy(alpha = 0.06f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .clickable {
-                                showServerSheet = false
-                                OnlineSession.switchSource(appCtx, idx, player.positionMs())
-                            },
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(link.name.ifBlank { link.source }, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(
-                                    listOfNotNull(
-                                        if (link.isHls) "HLS Adaptive" else if (link.isDash) "DASH" else "Direct",
-                                        link.quality.takeIf { it > 0 }?.let { "${it}p" },
-                                    ).joinToString(" · "),
-                                    color = Color(0xFF9BA4B8),
-                                    fontSize = 11.5.sp,
-                                )
-                            }
-                            if (active) {
-                                Icon(Icons.Filled.Check, contentDescription = "Active", tint = Color(0xFFF0ABFC), modifier = Modifier.size(18.dp))
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
             }
         }
     }
@@ -351,20 +398,20 @@ private fun DeckActionButton(
     onClick: () -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(14.dp),
         color = cardBg,
         modifier = modifier
-            .border(1.dp, borderColor, RoundedCornerShape(18.dp))
-            .clip(RoundedCornerShape(18.dp))
+            .border(1.dp, borderColor, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick),
     ) {
-        Column(
-            modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+        Row(
+            modifier = Modifier.padding(vertical = 11.dp, horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icon, contentDescription = label, tint = primaryText, modifier = Modifier.size(19.dp))
-            Text(label, color = primaryText, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(icon, contentDescription = label, tint = primaryText, modifier = Modifier.size(17.dp))
+            Text(label, color = primaryText, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
