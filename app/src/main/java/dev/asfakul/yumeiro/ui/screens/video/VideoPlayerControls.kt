@@ -826,7 +826,7 @@ fun VideoPlayerMoreMenuSheet(
                         }
                         Text(
                             text = "%+.2fs".format(sec),
-                            color = sheetSub,
+                            color = sheetMuted,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
