@@ -653,10 +653,22 @@ object OnlineRepository {
                 // (a link with no known quality is never pushed down).
                 .thenBy { if (maxHeight > 0 && it.quality > maxHeight) 1 else 0 }
                 .thenByDescending { it.rank }
+                .thenByDescending { hdrQualityTier(it.name + " " + it.source) }
                 .thenByDescending { it.isHls || it.isDash }
                 .thenBy { if (it.container == "mp4" || it.container == "m3u8" || it.container == "mpd") 0 else 1 }
                 .thenBy { it.name.lowercase() }
         )
+    }
+
+    /** Ranks Apple TV+-class high-dynamic-range & high-bitrate encodes ahead of plain 8-bit rips. */
+    private fun hdrQualityTier(label: String): Int {
+        val u = label.uppercase()
+        var score = 0
+        if ("REMUX" in u) score += 4
+        if ("DOLBY VISION" in u || "DOVI" in u || Regex("\\bDV\\b").containsMatchIn(u)) score += 3
+        if ("HDR10+" in u || "HDR10" in u || Regex("\\bHDR\\b").containsMatchIn(u)) score += 2
+        if ("10BIT" in u || "10-BIT" in u || "HEVC" in u || "X265" in u || "H265" in u) score += 1
+        return score
     }
 
     // endregion

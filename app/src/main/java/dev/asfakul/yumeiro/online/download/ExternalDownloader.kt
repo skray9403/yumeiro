@@ -78,6 +78,9 @@ object ExternalDownloader {
                 put("secure_uri", true)
             }
             fileName?.takeIf { it.isNotBlank() }?.let { put("title", it) }
+            val dlDir = DownloaderPrefs.downloadDir.value.ifBlank { DownloaderPrefs.defaultDownloadsPath() }
+            put("extra_dir", dlDir)
+            put("download_dir", dlDir)
         }
     }
 

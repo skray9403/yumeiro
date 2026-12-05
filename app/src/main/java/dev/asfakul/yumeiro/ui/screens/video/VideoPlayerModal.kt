@@ -60,7 +60,8 @@ import android.util.Rational
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
+import androidx.activity.BackEventCompat
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -1130,20 +1131,49 @@ private fun VideoPlayerModalContent(
     var wantsPlay by remember(lease) { mutableStateOf(exoPlayer.playWhenReady) }
     val keepAwake = dev.asfakul.yumeiro.player.ScreenWake.shouldKeepOn(isPlaying, isBuffering, wantsPlay, isEnded)
     val isHdrStream = androidx.media3.common.ColorInfo.isTransferHdr(activeVideoFormat?.colorInfo)
-    LaunchedEffect(isHdrStream, activity) {
+    val videoFps = activeVideoFormat?.frameRate?.takeIf { it > 10f && it <= 120f } ?: 0f
+    LaunchedEffect(isHdrStream, videoFps, activity) {
         dev.asfakul.yumeiro.player.PlaybackDiagnostics.update { it.copy(isHdr = isHdrStream) }
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && activity != null) {
-            activity.window.colorMode = if (isHdrStream) {
-                android.content.pm.ActivityInfo.COLOR_MODE_HDR
-            } else {
-                android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT
+        if (activity != null) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                activity.window.colorMode = if (isHdrStream) {
+                    android.content.pm.ActivityInfo.COLOR_MODE_HDR
+                } else {
+                    android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT
+                }
             }
+            // Match Pixel 8a display refresh cadence to 24/30/60fps source (Apple TV+-style judder-free motion)
+            if (videoFps > 10f) {
+                val lp = activity.window.attributes
+                if (lp.preferredRefreshRate != videoFps) {
+                    lp.preferredRefreshRate = videoFps
+                    activity.window.attributes = lp
+                }
+            }
+        }
+    }
+    val aotEnabledPref by dev.asfakul.yumeiro.online.download.DownloaderPrefs.aotEnabled.collectAsState()
+    LaunchedEffect(video.uri, aotEnabledPref) {
+        dev.asfakul.yumeiro.online.download.DownloaderPrefs.init(context.applicationContext)
+        if (aotEnabledPref) {
+            val req = dev.asfakul.yumeiro.stream.StreamRepository.requestFor(video.uri)
+            dev.asfakul.yumeiro.stream.AotStreamEngine.start(context.applicationContext, video.uri, req?.requestHeaders().orEmpty())
+        } else {
+            dev.asfakul.yumeiro.stream.AotStreamEngine.stop()
         }
     }
     DisposableEffect(activity) {
         onDispose {
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && activity != null) {
-                activity.window.colorMode = android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT
+            dev.asfakul.yumeiro.stream.AotStreamEngine.stop()
+            if (activity != null) {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    activity.window.colorMode = android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT
+                }
+                val lp = activity.window.attributes
+                if (lp.preferredRefreshRate != 0f) {
+                    lp.preferredRefreshRate = 0f
+                    activity.window.attributes = lp
+                }
             }
         }
     }
@@ -1554,36 +1584,43 @@ private fun VideoPlayerModalContent(
             PlayerBackRule.Leave.CLOSE -> onClose()
         }
     }
-    BackHandler(enabled = !minimized) {
-        // F-12 (ADR-056): Back in vertical mode returns to the normal player, which keeps playing.
-        if (verticalMode && !isScreenLocked) {
-            // ST-17-BACK: one Back always leaves vertical mode, also when full screen was already off.
-            val next = VerticalMode.afterBack(
-                VerticalMode.State(verticalMode, isFullscreen, verticalLeft),
-                holdBack = dev.asfakul.yumeiro.FeatureFlags.on(context, dev.asfakul.yumeiro.FeatureFlags.Flag.VERTICAL_BACK_LEAVES),
-            )
-            if (dev.asfakul.yumeiro.BuildConfig.DEBUG) android.util.Log.i("YuBack", "vertical back fullscreen=$isFullscreen -> vertical=${next.vertical}")
-            if (!next.vertical && resizeMode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM) resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-            verticalMode = next.vertical; verticalLeft = next.userLeft; isFullscreen = next.fullscreen
-            return@BackHandler
-        }
-        // R17: one Back leaves on touch screens; a remote steps (controls → fullscreen → leave).
-        val backStep = PlayerBackRule.step(
-            keyDriven = keyDriven, controlsVisible = isControlsVisible, locked = isScreenLocked, ended = isEnded,
-            error = playerError != null, chromeHidden = hideChrome, fullscreen = isFullscreen && !tvPlayer, onWatchPage = watchPage != null,
-        )
-        if (dev.asfakul.yumeiro.BuildConfig.DEBUG) android.util.Log.i("YuBack", "player back step=$backStep keyDriven=$keyDriven fullscreen=$isFullscreen")
-        when (backStep) {
-            PlayerBackRule.Step.HIDE_CONTROLS -> isControlsVisible = false
-            PlayerBackRule.Step.EXIT_FULLSCREEN -> isFullscreen = false
-            PlayerBackRule.Step.SHOW_UNLOCK -> {
-                chrome.isLockedUnlockPillVisible = true
-                coroutineScope.launch {
-                    delay(3000L)
-                    chrome.isLockedUnlockPillVisible = false
+    var playerBackProgress by remember { mutableFloatStateOf(0f) }
+    var playerBackEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+    var showCastSheet by remember { mutableStateOf(false) }
+    PredictiveBackHandler(enabled = !minimized) { progressFlow ->
+        try {
+            progressFlow.collect { event ->
+                playerBackProgress = event.progress
+                playerBackEdge = event.swipeEdge
+            }
+            playerBackProgress = 0f
+            if (verticalMode && !isScreenLocked) {
+                val next = VerticalMode.afterBack(
+                    VerticalMode.State(verticalMode, isFullscreen, verticalLeft),
+                    holdBack = dev.asfakul.yumeiro.FeatureFlags.on(context, dev.asfakul.yumeiro.FeatureFlags.Flag.VERTICAL_BACK_LEAVES),
+                )
+                if (!next.vertical && resizeMode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM) resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                verticalMode = next.vertical; verticalLeft = next.userLeft; isFullscreen = next.fullscreen
+            } else {
+                val backStep = PlayerBackRule.step(
+                    keyDriven = keyDriven, controlsVisible = isControlsVisible, locked = isScreenLocked, ended = isEnded,
+                    error = playerError != null, chromeHidden = hideChrome, fullscreen = isFullscreen && !tvPlayer, onWatchPage = watchPage != null,
+                )
+                when (backStep) {
+                    PlayerBackRule.Step.HIDE_CONTROLS -> isControlsVisible = false
+                    PlayerBackRule.Step.EXIT_FULLSCREEN -> isFullscreen = false
+                    PlayerBackRule.Step.SHOW_UNLOCK -> {
+                        chrome.isLockedUnlockPillVisible = true
+                        coroutineScope.launch {
+                            delay(3000L)
+                            chrome.isLockedUnlockPillVisible = false
+                        }
+                    }
+                    PlayerBackRule.Step.LEAVE -> leavePlayer()
                 }
             }
-            PlayerBackRule.Step.LEAVE -> leavePlayer()
+        } catch (_: kotlinx.coroutines.CancellationException) {
+            playerBackProgress = 0f
         }
     }
     pageFinder?.let { pf ->
@@ -1709,6 +1746,16 @@ private fun VideoPlayerModalContent(
                 .focusProperties { onExit = { cancelFocusChange() } }
                 .focusGroup() else Modifier)
             .fillMaxSize()
+            .graphicsLayer {
+                val p = playerBackProgress.coerceIn(0f, 1f)
+                if (p > 0f) {
+                    val s = 1f - (0.09f * p)
+                    scaleX = s; scaleY = s
+                    val dir = if (playerBackEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
+                    translationX = dir * 28.dp.toPx() * p
+                }
+            }
+            .clip(RoundedCornerShape((26f * playerBackProgress.coerceIn(0f, 1f)).dp))
             .background(if (docked) appPalette.background else Color.Black)
     ) {
     if (docked && !isFullscreen && !hideChrome) {
@@ -2412,6 +2459,26 @@ private fun VideoPlayerModalContent(
                 rotationDegrees = chrome.rotation,
                 onRotateClick = { rotateVideo(dev.asfakul.yumeiro.player.VideoRotation.next(chrome.rotation)) },
                 onRotateReset = { rotateVideo(0) },
+                onCastClick = { showCastSheet = true },
+                dialogueBoostOn = boostLevel > 0.05f,
+                onDialogueBoostToggle = {
+                    val nextBoost = if (boostLevel > 0.05f) 0f else 0.45f
+                    boostLevel = nextBoost
+                    showToast(if (nextBoost > 0f) "Dialogue boost on (+45%)" else "Dialogue boost off")
+                },
+            )
+        }
+        if (showCastSheet) {
+            val onlineNow = dev.asfakul.yumeiro.online.OnlineSession.state.value
+            val req = dev.asfakul.yumeiro.stream.StreamRepository.requestFor(video.uri)
+            DlnaCastSheet(
+                title = onlineNow?.title ?: video.title,
+                activeStreamUrl = video.uri,
+                activeHeaders = req?.requestHeaders().orEmpty(),
+                currentPositionMs = exoPlayer.currentPosition.coerceAtLeast(0L),
+                mirrors = onlineNow?.links.orEmpty(),
+                activeMirrorIndex = onlineNow?.linkIndex ?: 0,
+                onDismiss = { showCastSheet = false },
             )
         }
         dev.asfakul.yumeiro.ui.theme.AppThemeLayer {

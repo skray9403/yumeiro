@@ -69,6 +69,46 @@ object LetterboxdSync {
         )
     }
 
+    /** Headless WebView fetch so real Chromium TLS/JS passes Cloudflare on Letterboxd. */
+    private suspend fun fetchViaWebView(context: Context, url: String): String? =
+        kotlinx.coroutines.withTimeoutOrNull(14_000L) {
+            kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    runCatching {
+                        val wv = android.webkit.WebView(context.applicationContext)
+                        wv.settings.javaScriptEnabled = true
+                        wv.settings.domStorageEnabled = true
+                        wv.webViewClient = object : android.webkit.WebViewClient() {
+                            override fun onPageFinished(view: android.webkit.WebView, loadedUrl: String?) {
+                                view.postDelayed({
+                                    view.evaluateJavascript(
+                                        "(function(){return document.documentElement ? document.documentElement.outerHTML : '';})();",
+                                    ) { raw ->
+                                        val html = raw?.trim()?.removePrefix("\"")?.removeSuffix("\"")
+                                            ?.replace("\\u003C", "<")
+                                            ?.replace("\\u003E", ">")
+                                            ?.replace("\\\"", "\"")
+                                            ?.replace("\\n", "\n")
+                                            ?.replace("\\\\", "\\")
+                                        runCatching { view.destroy() }
+                                        if (cont.isActive) cont.resumeWith(Result.success(html))
+                                    }
+                                }, 1200L)
+                            }
+                        }
+                        cont.invokeOnCancellation {
+                            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                runCatching { wv.destroy() }
+                            }
+                        }
+                        wv.loadUrl(url)
+                    }.onFailure {
+                        if (cont.isActive) cont.resumeWith(Result.success(null))
+                    }
+                }
+            }
+        }
+
     fun clear(context: Context) {
         val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         p.edit().clear().apply()
@@ -136,11 +176,17 @@ object LetterboxdSync {
                         if (resp.code == 404 && page == 1) {
                             error("User \"$username\" not found or watchlist is private")
                         }
-                        if (!resp.isSuccessful) {
+                        val body = if (resp.isSuccessful) {
+                            resp.body?.string().orEmpty()
+                        } else if (resp.code == 403 || resp.code == 503) {
+                            fetchViaWebView(appCtx, url).orEmpty().ifBlank {
+                                if (page == 1) error("Letterboxd blocked request (HTTP ${resp.code})") else ""
+                            }
+                        } else {
                             if (page == 1) error("Letterboxd returned HTTP ${resp.code}")
-                            return@use
+                            ""
                         }
-                        val body = resp.body?.string().orEmpty()
+                        if (body.isBlank()) return@use
                         val parsed = parseWatchlistHtml(body)
                         if (parsed.isEmpty()) break
                         val before = films.size

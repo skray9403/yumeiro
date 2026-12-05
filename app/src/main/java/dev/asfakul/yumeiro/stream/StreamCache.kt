@@ -23,7 +23,7 @@ import java.io.File
  */
 @OptIn(UnstableApi::class)
 object StreamCache {
-    private const val MAX_BYTES = 250L * 1024L * 1024L
+    private const val MAX_BYTES = 1024L * 1024L * 1024L
 
     @Volatile
     private var cache: SimpleCache? = null

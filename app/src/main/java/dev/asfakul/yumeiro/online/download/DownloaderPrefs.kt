@@ -13,6 +13,8 @@ object DownloaderPrefs {
     private const val PREFS = "yumeiro_downloader_prefs"
     private const val KEY_APP = "external_downloader_pkg"
     private const val KEY_FAST_START = "fast_start_buffer"
+    private const val KEY_AOT_ENABLED = "aot_streaming_enabled"
+    private const val KEY_DOWNLOAD_DIR = "default_download_dir"
 
     private val _selectedPkg = MutableStateFlow(ExternalDownloader.CHOOSER)
     val selectedPkg: StateFlow<String> = _selectedPkg.asStateFlow()
@@ -20,7 +22,19 @@ object DownloaderPrefs {
     private val _fastStart = MutableStateFlow(true)
     val fastStart: StateFlow<Boolean> = _fastStart.asStateFlow()
 
+    private val _aotEnabled = MutableStateFlow(false)
+    val aotEnabled: StateFlow<Boolean> = _aotEnabled.asStateFlow()
+
+    private val _downloadDir = MutableStateFlow(defaultDownloadsPath())
+    val downloadDir: StateFlow<String> = _downloadDir.asStateFlow()
+
     @Volatile private var loaded = false
+
+    fun defaultDownloadsPath(): String = runCatching {
+        android.os.Environment.getExternalStoragePublicDirectory(
+            android.os.Environment.DIRECTORY_DOWNLOADS,
+        ).absolutePath
+    }.getOrDefault("/storage/emulated/0/Download")
 
     fun init(context: Context) {
         if (loaded) return
@@ -28,6 +42,8 @@ object DownloaderPrefs {
         val saved = p.getString(KEY_APP, null)
         _selectedPkg.value = saved ?: ExternalDownloader.installed(context).firstOrNull()?.pkg ?: ExternalDownloader.CHOOSER
         _fastStart.value = p.getBoolean(KEY_FAST_START, true)
+        _aotEnabled.value = p.getBoolean(KEY_AOT_ENABLED, false)
+        _downloadDir.value = p.getString(KEY_DOWNLOAD_DIR, null)?.takeIf { it.isNotBlank() } ?: defaultDownloadsPath()
         loaded = true
     }
 
@@ -39,5 +55,16 @@ object DownloaderPrefs {
     fun setFastStart(context: Context, enabled: Boolean) {
         _fastStart.value = enabled
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_FAST_START, enabled).apply()
+    }
+
+    fun setAotEnabled(context: Context, enabled: Boolean) {
+        _aotEnabled.value = enabled
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_AOT_ENABLED, enabled).apply()
+    }
+
+    fun setDownloadDir(context: Context, path: String) {
+        val clean = path.trim().ifBlank { defaultDownloadsPath() }
+        _downloadDir.value = clean
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_DOWNLOAD_DIR, clean).apply()
     }
 }

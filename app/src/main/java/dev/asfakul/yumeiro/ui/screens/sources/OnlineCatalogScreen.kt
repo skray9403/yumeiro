@@ -457,6 +457,7 @@ fun OnlineCatalogScreen(
     initialProvider: String? = null,
     onBack: () -> Unit,
     onOpenSources: () -> Unit,
+    onOpenDetail: ((OnlineItem) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -533,6 +534,10 @@ fun OnlineCatalogScreen(
     }
 
     fun openItem(item: OnlineItem) {
+        if (onOpenDetail != null) {
+            onOpenDetail(item)
+            return
+        }
         val api = ExtensionManager.provider(item.api) ?: selectedApi ?: return
         loadingDetail = true
         errorMsg = null

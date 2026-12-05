@@ -8,10 +8,11 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.ConcurrentHashMap
@@ -34,8 +35,9 @@ object MirrorSpeedMemory {
 
     private val probeClient by lazy {
         OkHttpClient.Builder()
-            .connectTimeout(2000, TimeUnit.MILLISECONDS)
-            .readTimeout(2000, TimeUnit.MILLISECONDS)
+            .connectTimeout(1800, TimeUnit.MILLISECONDS)
+            .readTimeout(1800, TimeUnit.MILLISECONDS)
+            .callTimeout(2200, TimeUnit.MILLISECONDS)
             .followRedirects(true)
             .build()
     }
@@ -121,39 +123,55 @@ object MirrorSpeedMemory {
         data class ProbeResult(val link: OnlineLink, val ok: Boolean, val ttfbMs: Long)
 
         val results = withContext(Dispatchers.IO) {
-            coroutineScope {
-                candidates.map { link ->
-                    async {
-                        val t0 = System.currentTimeMillis()
-                        val ok = runCatching {
-                            val reqBuilder = Request.Builder()
-                                .url(link.url)
-                                .header("Range", "bytes=0-65535")
-                                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
-                            link.referer?.takeIf { it.isNotBlank() }?.let { reqBuilder.header("Referer", it) }
-                            link.headers.forEach { (k, v) ->
-                                if (k.isNotBlank() && v.isNotBlank() && !k.equals("Range", true)) {
-                                    reqBuilder.header(k, v)
+            val collected = java.util.Collections.synchronizedList(mutableListOf<ProbeResult>())
+            val fastChannel = Channel<ProbeResult>(candidates.size)
+            withTimeoutOrNull(2500L) {
+                coroutineScope {
+                    val jobs = candidates.map { link ->
+                        launch {
+                            val t0 = System.currentTimeMillis()
+                            val ok = runCatching {
+                                val reqBuilder = Request.Builder()
+                                    .url(link.url)
+                                    .header("Range", "bytes=0-65535")
+                                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
+                                link.referer?.takeIf { it.isNotBlank() }?.let { reqBuilder.header("Referer", it) }
+                                link.headers.forEach { (k, v) ->
+                                    if (k.isNotBlank() && v.isNotBlank() && !k.equals("Range", true)) {
+                                        reqBuilder.header(k, v)
+                                    }
                                 }
-                            }
-                            probeClient.newCall(reqBuilder.build()).execute().use { resp ->
-                                val code = resp.code
-                                val okCode = code in 200..299 || code == 206
-                                if (okCode) {
-                                    // Read a tiny prefix to confirm bytes actually flow (catches 0-byte stalled links)
-                                    val buf = ByteArray(4096)
-                                    val read = resp.body.byteStream().read(buf)
-                                    read > 0
-                                } else {
-                                    false
+                                probeClient.newCall(reqBuilder.build()).execute().use { resp ->
+                                    val code = resp.code
+                                    val okCode = code in 200..299 || code == 206
+                                    if (okCode) {
+                                        val buf = ByteArray(4096)
+                                        val read = resp.body.byteStream().read(buf)
+                                        read > 0
+                                    } else {
+                                        false
+                                    }
                                 }
-                            }
-                        }.getOrDefault(false)
-                        val elapsed = (System.currentTimeMillis() - t0).coerceAtLeast(1L)
-                        ProbeResult(link, ok, elapsed)
+                            }.getOrDefault(false)
+                            val elapsed = (System.currentTimeMillis() - t0).coerceAtLeast(1L)
+                            val res = ProbeResult(link, ok, elapsed)
+                            collected.add(res)
+                            fastChannel.trySend(res)
+                        }
                     }
-                }.awaitAll()
+                    // Wait for the first healthy winner; once one responds, give peers 250ms then return immediately.
+                    var doneCount = 0
+                    var gotWinner = false
+                    while (doneCount < candidates.size) {
+                        val next = if (gotWinner) withTimeoutOrNull(250L) { fastChannel.receive() } else fastChannel.receive()
+                        if (next == null) break
+                        doneCount++
+                        if (next.ok) gotWinner = true
+                    }
+                    jobs.forEach { it.cancel() }
+                }
             }
+            collected.toList()
         }
 
         val winners = results.filter { it.ok }.sortedBy { it.ttfbMs }

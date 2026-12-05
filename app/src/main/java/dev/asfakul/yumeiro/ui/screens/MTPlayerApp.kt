@@ -123,8 +123,19 @@ fun MTPlayerApp(viewModel: MainViewModel) {
         }
     }
 
-    BackHandler(enabled = activeDetailItem != null) {
-        activeDetailItem = null
+    var detailBackProgress by remember { mutableFloatStateOf(0f) }
+    var detailBackEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+    PredictiveBackHandler(enabled = activeDetailItem != null) { progressFlow ->
+        try {
+            progressFlow.collect { event ->
+                detailBackProgress = event.progress
+                detailBackEdge = event.swipeEdge
+            }
+            detailBackProgress = 0f
+            activeDetailItem = null
+        } catch (_: CancellationException) {
+            detailBackProgress = 0f
+        }
     }
 
     BackHandler(enabled = activeDetailItem == null && subStack.isEmpty() && activeTab != Screen.Home.route) {
@@ -283,6 +294,7 @@ fun MTPlayerApp(viewModel: MainViewModel) {
                                     initialProvider = prov,
                                     onBack = popSub,
                                     onOpenSources = { pushSub("sources") },
+                                    onOpenDetail = { activeDetailItem = it },
                                 )
                             }
                             sub.startsWith("stream/playlist/") -> {
@@ -316,29 +328,48 @@ fun MTPlayerApp(viewModel: MainViewModel) {
         }
 
         var latchedDetail by remember { mutableStateOf<OnlineItem?>(null) }
-        LaunchedEffect(activeDetailItem) { if (activeDetailItem != null) latchedDetail = activeDetailItem }
+        if (activeDetailItem != null && latchedDetail != activeDetailItem) {
+            latchedDetail = activeDetailItem
+        }
         AnimatedVisibility(
             visible = activeDetailItem != null,
-            enter = scaleIn(initialScale = 0.94f, animationSpec = YumeiroMotion.defaultSpatialSpec(motion)) +
-                fadeIn(animationSpec = YumeiroMotion.fastEffectsSpec(motion)),
-            exit = scaleOut(targetScale = 0.94f, animationSpec = YumeiroMotion.fastSpatialSpec(motion)) +
+            enter = slideInVertically(animationSpec = YumeiroMotion.defaultSpatialSpec(motion)) { it / 8 } +
+                scaleIn(initialScale = 0.92f, animationSpec = YumeiroMotion.defaultSpatialSpec(motion)) +
+                fadeIn(animationSpec = YumeiroMotion.defaultEffectsSpec(motion)),
+            exit = slideOutVertically(animationSpec = YumeiroMotion.fastSpatialSpec(motion)) { it / 8 } +
+                scaleOut(targetScale = 0.92f, animationSpec = YumeiroMotion.fastSpatialSpec(motion)) +
                 fadeOut(animationSpec = YumeiroMotion.fastEffectsSpec(motion)),
         ) {
             latchedDetail?.let { detailItem ->
-                GoogleTvDetailScreen(
-                    item = detailItem,
-                    onBack = { activeDetailItem = null },
-                )
+                val detailPredictiveModifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val p = detailBackProgress.coerceIn(0f, 1f)
+                        val scale = 1f - (0.10f * p)
+                        scaleX = scale
+                        scaleY = scale
+                        val dir = if (detailBackEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
+                        translationX = dir * 32.dp.toPx() * p
+                    }
+                    .clip(RoundedCornerShape((28f * detailBackProgress.coerceIn(0f, 1f)).dp))
+                Box(detailPredictiveModifier) {
+                    GoogleTvDetailScreen(
+                        item = detailItem,
+                        onBack = { activeDetailItem = null },
+                    )
+                }
             }
         }
 
         var latchedVideo by remember { mutableStateOf<dev.asfakul.yumeiro.data.model.VideoItem?>(null) }
-        LaunchedEffect(activePlayingVideo) { if (activePlayingVideo != null) latchedVideo = activePlayingVideo }
+        if (activePlayingVideo != null && latchedVideo != activePlayingVideo) {
+            latchedVideo = activePlayingVideo
+        }
         AnimatedVisibility(
             visible = activePlayingVideo != null,
-            enter = slideInVertically(animationSpec = YumeiroMotion.defaultSpatialSpec(motion)) { it / 6 } +
-                fadeIn(animationSpec = YumeiroMotion.fastEffectsSpec(motion)),
-            exit = slideOutVertically(animationSpec = YumeiroMotion.fastSpatialSpec(motion)) { it / 6 } +
+            enter = slideInVertically(animationSpec = YumeiroMotion.defaultSpatialSpec(motion)) { it / 4 } +
+                fadeIn(animationSpec = YumeiroMotion.defaultEffectsSpec(motion)),
+            exit = slideOutVertically(animationSpec = YumeiroMotion.fastSpatialSpec(motion)) { it / 4 } +
                 fadeOut(animationSpec = YumeiroMotion.fastEffectsSpec(motion)),
         ) {
             latchedVideo?.let { video ->

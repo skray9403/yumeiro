@@ -82,6 +82,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -640,16 +644,106 @@ private fun SettingsCategoryPage(
                             }
                         }
                     }
+                    item("aot_streaming_toggle") {
+                        val appCtx = context.applicationContext
+                        val aotEnabled by DownloaderPrefs.aotEnabled.collectAsState()
+                        LaunchedEffect(Unit) { DownloaderPrefs.init(appCtx) }
+                        SettingsCard {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                                    Text("Ahead-of-Time (AOT) streaming", fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "Downloads progressive streams ahead into local cache while playing (shows AOT · XX% badge with Pause/Stop controls).",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Switch(
+                                    checked = aotEnabled,
+                                    onCheckedChange = {
+                                        DownloaderPrefs.setAotEnabled(appCtx, it)
+                                        if (!it) dev.asfakul.yumeiro.stream.AotStreamEngine.stop()
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    item("default_download_location") {
+                        val appCtx = context.applicationContext
+                        val dlDir by DownloaderPrefs.downloadDir.collectAsState()
+                        LaunchedEffect(Unit) { DownloaderPrefs.init(appCtx) }
+                        SettingsCard {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                                    Text("Default download location", fontWeight = FontWeight.Bold)
+                                    Text(
+                                        dlDir,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                TextButton(onClick = { DownloaderPrefs.setDownloadDir(appCtx, DownloaderPrefs.defaultDownloadsPath()) }) {
+                                    Text("Downloads")
+                                }
+                            }
+                        }
+                    }
                 }
                 Category.LIVE_TV -> Unit
-                Category.LIBRARY -> item("library") {
-                    SettingsCard {
-                        SettingsActionRow(
-                            title = "Rescan this device",
-                            subtitle = "Look for new local videos right now",
-                            testTag = "setting_manual_rescan",
-                            onClick = onRescanClick,
-                        )
+                Category.LIBRARY -> {
+                    item("library") {
+                        SettingsCard {
+                            SettingsActionRow(
+                                title = "Rescan this device",
+                                subtitle = "Look for new local videos right now",
+                                testTag = "setting_manual_rescan",
+                                onClick = onRescanClick,
+                            )
+                        }
+                    }
+                    item("letterboxd_settings_sync") {
+                        val appCtx = context.applicationContext
+                        val scope = rememberCoroutineScope()
+                        val lbState by dev.asfakul.yumeiro.online.LetterboxdSync.state.collectAsState()
+                        var lbUser by remember(lbState.username) { mutableStateOf(lbState.username) }
+                        LaunchedEffect(Unit) { dev.asfakul.yumeiro.online.LetterboxdSync.init(appCtx) }
+                        SettingsCard {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Letterboxd Watchlist Sync", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(
+                                    lbState.error ?: if (lbState.lastCount > 0) "${lbState.lastCount} films synced from @${lbState.username}" else "Sync your public Letterboxd watchlist into Yumeiro Watchlist.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (lbState.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                OutlinedTextField(
+                                    value = lbUser,
+                                    onValueChange = { lbUser = it },
+                                    singleLine = true,
+                                    label = { Text("Letterboxd username") },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                                    Button(
+                                        enabled = !lbState.syncing && lbUser.isNotBlank(),
+                                        onClick = {
+                                            scope.launch {
+                                                dev.asfakul.yumeiro.online.LetterboxdSync.sync(appCtx, lbUser)
+                                            }
+                                        },
+                                    ) {
+                                        Text(if (lbState.syncing) "Syncing…" else "Sync now")
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 Category.NOTIFICATIONS -> {

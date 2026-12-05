@@ -41,7 +41,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,7 +78,10 @@ fun ColumnScope.PortraitPlayerWatchDeck(
     val marks by OnlineBookmarks.marks.collectAsState()
     val downloaderPkg by DownloaderPrefs.selectedPkg.collectAsState()
     val fastStart by DownloaderPrefs.fastStart.collectAsState()
+    val aotEnabled by DownloaderPrefs.aotEnabled.collectAsState()
+    val aotState by dev.asfakul.yumeiro.stream.AotStreamEngine.state.collectAsState()
     val diag by PlaybackDiagnostics.state.collectAsState()
+    var showCastDialog by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         DownloaderPrefs.init(appCtx)
@@ -137,10 +142,15 @@ fun ColumnScope.PortraitPlayerWatchDeck(
                 val epTitle = onlineState?.episodes?.getOrNull(onlineState.index)?.let { ep ->
                     listOfNotNull(ep.season?.let { "S$it" }, ep.episode?.let { "E$it" }, ep.name?.takeIf { it.isNotBlank() }).joinToString(" · ")
                 }
+                val aotBadge = when {
+                    aotState.active && aotState.paused -> "AOT Paused · ${aotState.percent}%"
+                    aotState.active -> "AOT · ${aotState.percent}%"
+                    else -> null
+                }
                 val sub = listOfNotNull(
                     epTitle?.takeIf { it.isNotBlank() },
                     currentLink?.name,
-                    if (fastStart) "500ms fast-start" else null,
+                    aotBadge ?: if (fastStart) "500ms fast-start" else null,
                 ).joinToString(" · ")
                 if (sub.isNotBlank()) {
                     Text(sub, color = secondaryText, style = MaterialTheme.typography.bodySmall)
@@ -219,6 +229,71 @@ fun ColumnScope.PortraitPlayerWatchDeck(
                         Toast.LENGTH_SHORT,
                     ).show()
                 }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DeckActionButton(
+                    icon = if (aotState.active && !aotState.paused) Icons.Outlined.Speed else Icons.Filled.PlayArrow,
+                    label = when {
+                        aotState.active && aotState.paused -> "Resume AOT (${aotState.percent}%)"
+                        aotState.active -> "Pause AOT (${aotState.percent}%)"
+                        aotEnabled -> "Start AOT"
+                        else -> "AOT Off"
+                    },
+                    cardBg = cardBg,
+                    borderColor = borderColor,
+                    primaryText = primaryText,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    if (aotState.active) {
+                        dev.asfakul.yumeiro.stream.AotStreamEngine.togglePause()
+                        Toast.makeText(
+                            context,
+                            if (aotState.paused) "Resumed AOT prefetch" else "Paused AOT prefetch",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    } else {
+                        DownloaderPrefs.setAotEnabled(appCtx, true)
+                        val req = StreamRepository.requestFor(video.uri)
+                        dev.asfakul.yumeiro.stream.AotStreamEngine.start(appCtx, currentLink?.url ?: video.uri, currentLink?.headers ?: req?.requestHeaders().orEmpty())
+                        Toast.makeText(context, "AOT streaming started", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                if (aotState.active) {
+                    DeckActionButton(
+                        icon = Icons.Outlined.Dns,
+                        label = "Stop AOT",
+                        cardBg = cardBg,
+                        borderColor = borderColor,
+                        primaryText = primaryText,
+                        modifier = Modifier.weight(0.7f),
+                    ) {
+                        dev.asfakul.yumeiro.stream.AotStreamEngine.stop()
+                        Toast.makeText(context, "Stopped AOT prefetch", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                DeckActionButton(
+                    icon = Icons.Outlined.Dns,
+                    label = "Cast TV",
+                    cardBg = cardBg,
+                    borderColor = borderColor,
+                    primaryText = primaryText,
+                    modifier = Modifier.weight(0.8f),
+                ) {
+                    showCastDialog = true
+                }
+            }
+            if (showCastDialog) {
+                val req = StreamRepository.requestFor(video.uri)
+                DlnaCastSheet(
+                    title = detail?.name ?: video.title,
+                    activeStreamUrl = currentLink?.url ?: video.uri,
+                    activeHeaders = currentLink?.headers ?: req?.requestHeaders().orEmpty(),
+                    currentPositionMs = player.positionMs().coerceAtLeast(0L),
+                    mirrors = onlineState?.links.orEmpty(),
+                    activeMirrorIndex = onlineState?.linkIndex ?: 0,
+                    onDismiss = { showCastDialog = false },
+                )
             }
         }
 
