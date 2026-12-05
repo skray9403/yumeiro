@@ -5,6 +5,7 @@
  */
 package dev.asfakul.yumeiro.online
 
+import androidx.compose.runtime.Immutable
 import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +26,7 @@ object OnlineHistory {
     /** Watched to here (or more) counts as finished. */
     private const val DONE_FRACTION = 0.92
 
+    @Immutable
     data class Entry(
         val api: String,
         val url: String,
@@ -47,6 +49,7 @@ object OnlineHistory {
         fun toItem() = OnlineItem(name, url, api, posterUrl, posterHeaders, type)
     }
 
+    @Immutable
     data class Progress(val positionMs: Long, val durationMs: Long, val at: Long) {
         val fraction: Float get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
         val finished: Boolean get() = durationMs > 0 && positionMs >= durationMs * DONE_FRACTION

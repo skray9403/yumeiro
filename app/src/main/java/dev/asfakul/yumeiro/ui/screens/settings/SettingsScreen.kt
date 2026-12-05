@@ -5,6 +5,7 @@
  */
 package dev.asfakul.yumeiro.ui.screens.settings
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
@@ -142,7 +143,7 @@ fun SettingsScreen(
     var subBackProgress by remember { mutableFloatStateOf(0f) }
     var subBackEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
 
-    val pending by SettingsLaunch.pending.collectAsState()
+    val pending by SettingsLaunch.pending.collectAsStateWithLifecycle()
     LaunchedEffect(pending) {
         val target = pending ?: return@LaunchedEffect
         openName = target
@@ -230,9 +231,9 @@ private fun rememberStatuses(): Map<Category, Status> {
     var tick by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) { tick++; onPauseOrDispose { } }
     remember(context) { NetworkSettings.init(context); 0 }
-    val dns by NetworkSettings.dns.collectAsState()
-    val lock by Privacy.lockEnabled.collectAsState()
-    val incognito by Privacy.incognito.collectAsState()
+    val dns by NetworkSettings.dns.collectAsStateWithLifecycle()
+    val lock by Privacy.lockEnabled.collectAsStateWithLifecycle()
+    val incognito by Privacy.incognito.collectAsStateWithLifecycle()
     return remember(tick, dns, lock, incognito) {
         val notif = PermissionCenter.notificationsAllowed(context)
         val battery = PermissionCenter.batteryUnrestricted(context)
@@ -293,7 +294,7 @@ private fun GoogleSettingsRow(
     onClick: () -> Unit,
 ) {
     val palette = LocalMtPalette.current
-    val motion by ThemeSettings.motion.collectAsState()
+    val motion by ThemeSettings.motion.collectAsStateWithLifecycle()
     val colors = badgeColorsFor(category)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -364,8 +365,8 @@ private fun SettingsHome(
     val context = LocalContext.current
     val palette = LocalMtPalette.current
     val statuses = rememberStatuses()
-    val activeMotion by ThemeSettings.motion.collectAsState()
-    val activeDl by DownloaderPrefs.selectedPkg.collectAsState()
+    val activeMotion by ThemeSettings.motion.collectAsStateWithLifecycle()
+    val activeDl by DownloaderPrefs.selectedPkg.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     val searchResults = remember(query) { SettingsCatalog.search(query) }
     val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -398,7 +399,7 @@ private fun SettingsHome(
         contentPadding = PaddingValues(start = 15.dp, end = 15.dp, top = 12.dp, bottom = 132.dp + navBarBottom),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        item(key = "gset_header") {
+        item(key = "gset_header", contentType = "header") {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -437,7 +438,7 @@ private fun SettingsHome(
 
 
         if (searchOpen) {
-            item(key = "settings_inline_search") {
+            item(key = "settings_inline_search", contentType = "search") {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
@@ -488,7 +489,7 @@ private fun SettingsHome(
                     )
                 }
             } else {
-                itemsIndexed(searchResults, key = { _, c -> "sr_${c.name}" }) { index, c ->
+                itemsIndexed(searchResults, key = { _, c -> "sr_${c.name}" }, contentType = { _, _ -> "settings_row" }) { index, c ->
                     val dynamicStatus = when (c) {
                         Category.MOTION -> Status(activeMotion.label, true)
                         Category.DOWNLOADS -> Status(ExternalDownloader.label(activeDl), true)
@@ -504,7 +505,7 @@ private fun SettingsHome(
             }
         } else {
             SettingsCatalog.byGroup().forEach { (group, cats) ->
-                item(key = "sp_top_${group.name}") {
+                item(key = "sp_top_${group.name}", contentType = "group_header") {
                     Spacer(Modifier.height(12.dp))
                     Text(
                         text = group.label.uppercase(),
@@ -514,7 +515,7 @@ private fun SettingsHome(
                         modifier = Modifier.padding(start = 6.dp, bottom = 6.dp),
                     )
                 }
-                itemsIndexed(cats, key = { _, c -> "cat_${c.name}" }) { index, c ->
+                itemsIndexed(cats, key = { _, c -> "cat_${c.name}" }, contentType = { _, _ -> "settings_row" }) { index, c ->
                     val dynamicStatus = when (c) {
                         Category.MOTION -> Status(activeMotion.label, true)
                         Category.DOWNLOADS -> Status(ExternalDownloader.label(activeDl), true)
@@ -604,7 +605,7 @@ private fun SettingsCategoryPage(
                 }
                 Category.MOTION -> {
                     item("motion_presets") {
-                        val activeMotion by ThemeSettings.motion.collectAsState()
+                        val activeMotion by ThemeSettings.motion.collectAsStateWithLifecycle()
                         SettingsCard {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text("Animation & transition preset", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -641,8 +642,8 @@ private fun SettingsCategoryPage(
                 Category.DOWNLOADS -> {
                     item("video_downloader") {
                         val appCtx = context.applicationContext
-                        val activePkg by DownloaderPrefs.selectedPkg.collectAsState()
-                        val fastStart by DownloaderPrefs.fastStart.collectAsState()
+                        val activePkg by DownloaderPrefs.selectedPkg.collectAsStateWithLifecycle()
+                        val fastStart by DownloaderPrefs.fastStart.collectAsStateWithLifecycle()
                         LaunchedEffect(Unit) { DownloaderPrefs.init(appCtx) }
                         val installedApps = remember(appCtx) { ExternalDownloader.installed(appCtx) }
                         val options = remember(installedApps) {
@@ -683,7 +684,7 @@ private fun SettingsCategoryPage(
                     }
                     item("fast_start_buffer") {
                         val appCtx = context.applicationContext
-                        val fastStart by DownloaderPrefs.fastStart.collectAsState()
+                        val fastStart by DownloaderPrefs.fastStart.collectAsStateWithLifecycle()
                         SettingsCard {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -704,7 +705,7 @@ private fun SettingsCategoryPage(
                     }
                     item("aot_streaming_toggle") {
                         val appCtx = context.applicationContext
-                        val aotEnabled by DownloaderPrefs.aotEnabled.collectAsState()
+                        val aotEnabled by DownloaderPrefs.aotEnabled.collectAsStateWithLifecycle()
                         LaunchedEffect(Unit) { DownloaderPrefs.init(appCtx) }
                         SettingsCard {
                             Row(
@@ -732,7 +733,7 @@ private fun SettingsCategoryPage(
                     }
                     item("default_download_location") {
                         val appCtx = context.applicationContext
-                        val dlDir by DownloaderPrefs.downloadDir.collectAsState()
+                        val dlDir by DownloaderPrefs.downloadDir.collectAsStateWithLifecycle()
                         LaunchedEffect(Unit) { DownloaderPrefs.init(appCtx) }
                         SettingsCard {
                             Row(
@@ -760,7 +761,7 @@ private fun SettingsCategoryPage(
                     item("letterboxd_settings_sync") {
                         val appCtx = context.applicationContext
                         val scope = rememberCoroutineScope()
-                        val lbState by dev.asfakul.yumeiro.online.LetterboxdSync.state.collectAsState()
+                        val lbState by dev.asfakul.yumeiro.online.LetterboxdSync.state.collectAsStateWithLifecycle()
                         var lbUser by remember { mutableStateOf("") }
                         var lbListUrl by remember { mutableStateOf("") }
                         var lbListName by remember { mutableStateOf("") }
@@ -872,7 +873,7 @@ private fun SettingsCategoryPage(
                     }
                     item("trakt_tmdb_settings") {
                         val appCtx = context.applicationContext
-                        val cfg by dev.asfakul.yumeiro.online.DiscoveryEngine.config.collectAsState()
+                        val cfg by dev.asfakul.yumeiro.online.DiscoveryEngine.config.collectAsStateWithLifecycle()
                         var traktId by remember(cfg.traktClientId) { mutableStateOf(cfg.traktClientId) }
                         var traktTok by remember(cfg.traktOAuthToken) { mutableStateOf(cfg.traktOAuthToken) }
                         var tmdbKey by remember(cfg.tmdbApiKey) { mutableStateOf(cfg.tmdbApiKey) }
@@ -899,7 +900,7 @@ private fun SettingsCategoryPage(
                     }
                     item("cinema_v35_settings") {
                         val appCtx = context.applicationContext
-                        val c by dev.asfakul.yumeiro.player.CinemaPrefs.state.collectAsState()
+                        val c by dev.asfakul.yumeiro.player.CinemaPrefs.state.collectAsStateWithLifecycle()
                         LaunchedEffect(Unit) { dev.asfakul.yumeiro.player.CinemaPrefs.init(appCtx) }
                         SettingsCard {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1025,8 +1026,8 @@ private fun SettingsCategoryPage(
 private fun DownloadAudioQualityCard() {
     val context = LocalContext.current
     remember(context) { AudioQuality.init(context); 0 }
-    val wifi by AudioQuality.wifi.collectAsState()
-    val mobile by AudioQuality.mobile.collectAsState()
+    val wifi by AudioQuality.wifi.collectAsStateWithLifecycle()
+    val mobile by AudioQuality.mobile.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val selected = if (tab == 0) wifi else mobile
     val tiers = remember {

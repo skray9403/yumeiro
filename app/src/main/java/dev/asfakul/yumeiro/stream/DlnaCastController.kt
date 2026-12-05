@@ -68,11 +68,7 @@ object DlnaCastController {
     val state: StateFlow<State> = _state.asStateFlow()
 
     private val httpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(6, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
-            .followRedirects(true)
-            .build()
+        dev.asfakul.yumeiro.online.YumeiroHttp.derived(6_000L, 15_000L)
     }
 
     // Local LAN proxy state

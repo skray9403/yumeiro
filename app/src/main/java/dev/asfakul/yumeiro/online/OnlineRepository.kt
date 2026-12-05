@@ -5,6 +5,7 @@
  */
 package dev.asfakul.yumeiro.online
 
+import androidx.compose.runtime.Immutable
 import android.util.Log
 import com.lagradost.cloudstream3.AnimeLoadResponse
 import com.lagradost.cloudstream3.DubStatus
@@ -44,6 +45,7 @@ private val RX_ONLINEREPOSITORY_HOT_2 = Regex("<[^>]+>")
 
 enum class OnlineKind { MOVIE, SERIES, ANIME, LIVE, OTHER }
 
+@Immutable
 data class OnlineItem(
     val name: String,
     val url: String,
@@ -63,6 +65,7 @@ data class OnlineItem(
     internal val titleKey: TitleDedupe.Key by lazy(LazyThreadSafetyMode.PUBLICATION) { TitleDedupe.compute(name, type) }
 }
 
+@Immutable
 data class OnlineRow(
     val api: String,
     val title: String,
@@ -74,8 +77,10 @@ data class OnlineRow(
     val hasNext: Boolean = false,
 )
 
+@Immutable
 data class OnlinePage(val items: List<OnlineItem>, val hasNext: Boolean)
 
+@Immutable
 data class OnlineEpisode(
     val data: String,
     val name: String?,
@@ -93,8 +98,10 @@ data class OnlineEpisode(
     }
 }
 
+@Immutable
 data class OnlineSeason(val number: Int?, val title: String)
 
+@Immutable
 data class OnlineDetail(
     val api: String,
     val url: String,
@@ -134,8 +141,10 @@ data class OnlineDetail(
 }
 
 /** META-1: one cast member: name, character (or role) and photo when the extension has them. */
+@Immutable
 data class OnlineCast(val name: String, val role: String? = null, val image: String? = null)
 
+@Immutable
 data class OnlineLink(
     val name: String,
     val source: String,
@@ -169,6 +178,7 @@ data class OnlineLink(
 private val AUDIO_NAME_RX = Regex("""\((mp3|m4a|aac|flac|ogg|opus|wav|vbr mp3)\)""", RegexOption.IGNORE_CASE)
 private val AUDIO_EXT = setOf("mp3", "m4a", "aac", "flac", "oga", "opus", "wav", "wma", "ogg")
 
+@Immutable
 data class OnlineSubtitle(val language: String, val url: String, val headers: Map<String, String>)
 
 /** Events while resolving links for one title / episode. */
@@ -407,7 +417,8 @@ object OnlineRepository {
 
     // region search
 
-    data class SearchUpdate(val api: String, val items: List<OnlineItem>, val error: String? = null)
+    @Immutable
+data class SearchUpdate(val api: String, val items: List<OnlineItem>, val error: String? = null)
 
     /** Searches every provider in parallel; emits each provider's results as soon as they arrive. */
     fun search(query: String, apis: List<MainAPI>, retry: Boolean = false): Flow<SearchUpdate> = channelFlow {

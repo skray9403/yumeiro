@@ -5,6 +5,7 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 package dev.asfakul.yumeiro.ui.screens.home
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -157,13 +158,13 @@ fun HomeScreen(
     val palette = LocalMtPalette.current
     val listState = rememberLazyListState()
 
-    val extSnap by ExtensionManager.state.collectAsState()
-    val bookmarks by OnlineBookmarks.items.collectAsState()
-    val history by OnlineHistory.entries.collectAsState()
+    val extSnap by ExtensionManager.state.collectAsStateWithLifecycle()
+    val bookmarks by OnlineBookmarks.items.collectAsStateWithLifecycle()
+    val history by OnlineHistory.entries.collectAsStateWithLifecycle()
 
     var onlineRows by remember { mutableStateOf<List<OnlineRow>>(emptyList()) }
     var loadingFeed by remember { mutableStateOf(false) }
-    val taste by TasteProfileStore.state.collectAsState()
+    val taste by TasteProfileStore.state.collectAsStateWithLifecycle()
     var selectedFilter by remember { mutableStateOf(DiscoveryEngine.HomeFilter.ALL) }
     var filteredItems by remember { mutableStateOf<List<OnlineItem>>(emptyList()) }
     var loadingFilter by remember { mutableStateOf(false) }
@@ -259,7 +260,7 @@ fun HomeScreen(
         ) {
             // 1. 1:1 Google TV Full-Bleed Edge-to-Edge Hero Banner (top, left, right)
             if (heroItems.isNotEmpty()) {
-                item(key = "gtv_hero") {
+                item(key = "gtv_hero", contentType = "hero") {
                     GoogleTvHeroCarousel(
                         items = heroItems,
                         pageBg = pageBg,
@@ -270,7 +271,7 @@ fun HomeScreen(
                     )
                 }
             } else if (loadingFeed) {
-                item(key = "hero_loading") {
+                item(key = "hero_loading", contentType = "loading") {
                     Box(
                         modifier = Modifier.fillMaxWidth().height(360.dp),
                         contentAlignment = Alignment.Center,
@@ -279,7 +280,7 @@ fun HomeScreen(
                     }
                 }
             } else {
-                item(key = "empty_sources") {
+                item(key = "empty_sources", contentType = "empty") {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -314,12 +315,12 @@ fun HomeScreen(
             }
 
             // 1b. Trakt / TMDB / Cinemeta Genre & Language Filter Chips
-            item(key = "genre_lang_chips") {
+            item(key = "genre_lang_chips", contentType = "chips") {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(DiscoveryEngine.HomeFilter.entries, key = { it.name }) { filter ->
+                    items(DiscoveryEngine.HomeFilter.entries, key = { it.name }, contentType = { "filter_chip" }) { filter ->
                         FilterChip(
                             selected = selectedFilter == filter,
                             onClick = { selectedFilter = filter },
@@ -329,7 +330,7 @@ fun HomeScreen(
                 }
             }
             if (selectedFilter != DiscoveryEngine.HomeFilter.ALL) {
-                item(key = "filtered_discovery_shelf") {
+                item(key = "filtered_discovery_shelf", contentType = "shelf") {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         GoogleTvShelfHeader(title = "${selectedFilter.label} Picks", onMore = onOpenSearch)
                         if (loadingFilter && filteredItems.isEmpty()) {
@@ -341,7 +342,7 @@ fun HomeScreen(
                                 contentPadding = PaddingValues(horizontal = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                items(filteredItems.take(20), key = { "flt_${it.key}" }) { item ->
+                                items(filteredItems.take(20), key = { "flt_${it.key}" }, contentType = { "poster" }) { item ->
                                     GoogleTvPosterCard(
                                         item = item,
                                         onClick = { onSearchTitle(item.name) },
@@ -355,14 +356,14 @@ fun HomeScreen(
 
             // 2. Continue watching shelf (online history)
             if (history.isNotEmpty()) {
-                item(key = "continue_online") {
+                item(key = "continue_online", contentType = "continue_shelf") {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         GoogleTvShelfHeader(title = "Continue watching", onMore = onNavigateToLibrary)
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            items(history.take(10), key = { it.key }) { entry ->
+                            items(history.take(10), key = { it.key }, contentType = { "continue_card" }) { entry ->
                                 val item = entry.toItem()
                                 Column(
                                     modifier = Modifier
@@ -436,14 +437,14 @@ fun HomeScreen(
 
             // 2b. Because you watched... (Trakt / TMDB / Cinemeta)
             if (becauseYouWatched.isNotEmpty() && !seedTitle.isNullOrBlank()) {
-                item(key = "because_you_watched") {
+                item(key = "because_you_watched", contentType = "shelf") {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         GoogleTvShelfHeader(title = "Because you watched $seedTitle", onMore = onOpenSearch)
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            items(becauseYouWatched.take(15), key = { "byw_${it.key}" }) { item ->
+                            items(becauseYouWatched.take(15), key = { "byw_${it.key}" }, contentType = { "poster" }) { item ->
                                 GoogleTvPosterCard(item = item, onClick = { onSearchTitle(item.name) })
                             }
                         }
@@ -454,7 +455,7 @@ fun HomeScreen(
             // 3. Google TV Top picks (ranked by Real Taste Profile) & extension shelves
             onlineRows.forEachIndexed { idx, row ->
                 val shelfItems = if (idx == 0) DiscoveryEngine.rankForUser(appCtx, row.items) else row.items
-                item(key = "shelf_${idx}_${row.api}_${row.title}") {
+                item(key = "shelf_${idx}_${row.api}_${row.title}", contentType = "shelf") {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         GoogleTvShelfHeader(
                             title = if (idx == 0) "Top picks for you" else row.title.ifBlank { row.api },
@@ -464,7 +465,7 @@ fun HomeScreen(
                             contentPadding = PaddingValues(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            items(shelfItems.take(15), key = { "${idx}_${it.key}" }) { item ->
+                            items(shelfItems.take(15), key = { "${idx}_${it.key}" }, contentType = { "poster" }) { item ->
                                 GoogleTvPosterCard(
                                     item = item,
                                     onClick = {
@@ -480,14 +481,14 @@ fun HomeScreen(
 
             // 3b. Public Domain Movies / Internet Archive Classics
             if (publicDomainClassics.isNotEmpty()) {
-                item(key = "public_domain_classics") {
+                item(key = "public_domain_classics", contentType = "shelf") {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         GoogleTvShelfHeader(title = "Public Domain Classics", onMore = onOpenSearch)
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            items(publicDomainClassics.take(15), key = { "pd_${it.key}" }) { item ->
+                            items(publicDomainClassics.take(15), key = { "pd_${it.key}" }, contentType = { "poster" }) { item ->
                                 GoogleTvPosterCard(item = item, onClick = { onSearchTitle(item.name) })
                             }
                         }
@@ -497,14 +498,14 @@ fun HomeScreen(
 
             // 4. Local device videos (if any)
             if (recentVideos.isNotEmpty()) {
-                item(key = "local_videos") {
+                item(key = "local_videos", contentType = "local_shelf") {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         GoogleTvShelfHeader(title = "On this device", onMore = onNavigateToVideos)
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            items(recentVideos.take(10), key = { it.id }) { v ->
+                            items(recentVideos.take(10), key = { it.id }, contentType = { "local_card" }) { v ->
                                 val progress = if (v.durationMs > 0) (v.playbackPositionMs.toFloat() / v.durationMs.toFloat()).coerceIn(0f, 1f) else 0f
                                 Column(
                                     modifier = Modifier

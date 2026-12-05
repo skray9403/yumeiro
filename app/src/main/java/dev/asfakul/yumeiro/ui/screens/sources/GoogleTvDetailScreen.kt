@@ -4,6 +4,7 @@
  */
 package dev.asfakul.yumeiro.ui.screens.sources
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.app.Activity
 import android.content.Intent
 import androidx.compose.foundation.background
@@ -96,8 +97,8 @@ fun GoogleTvDetailScreen(
     val context = LocalContext.current
     val appCtx = remember(context) { context.applicationContext }
     val palette = LocalMtPalette.current
-    val watchlist by OnlineBookmarks.items.collectAsState()
-    val session by OnlineSession.state.collectAsState()
+    val watchlist by OnlineBookmarks.items.collectAsStateWithLifecycle()
+    val session by OnlineSession.state.collectAsStateWithLifecycle()
     val isWatchlisted = remember(watchlist, item.key) { watchlist.any { it.key == item.key } }
 
     var detail by remember(item.key) { mutableStateOf(OnlineSession.cachedDetail(item)) }
@@ -106,7 +107,7 @@ fun GoogleTvDetailScreen(
     var retryTick by remember(item.key) { mutableIntStateOf(0) }
     var pendingAutoPlay by remember(item.key) { mutableStateOf(false) }
 
-    val tasteSnap by dev.asfakul.yumeiro.online.TasteProfileStore.state.collectAsState()
+    val tasteSnap by dev.asfakul.yumeiro.online.TasteProfileStore.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { dev.asfakul.yumeiro.online.TasteProfileStore.init(appCtx) }
     val watchedIt = item.key in tasteSnap.watched
     val liked = item.key in tasteSnap.liked

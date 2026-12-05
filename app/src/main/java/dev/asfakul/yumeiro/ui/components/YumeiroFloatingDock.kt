@@ -4,6 +4,7 @@
  */
 package dev.asfakul.yumeiro.ui.components
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -66,7 +67,7 @@ fun YumeiroFloatingDock(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalMtPalette.current
-    val motion by ThemeSettings.motion.collectAsState()
+    val motion by ThemeSettings.motion.collectAsStateWithLifecycle()
 
     // 100% opaque solid matte Material 3 dock surface (zero glassy alpha, zero rim stroke)
     val dockBg = if (palette.isDark) Color(0xFF1E2129) else Color(0xFFFFFFFF)
@@ -150,7 +151,7 @@ private fun DockCapsuleItem(
     isDark: Boolean,
     onClick: () -> Unit,
 ) {
-    val motion by ThemeSettings.motion.collectAsState()
+    val motion by ThemeSettings.motion.collectAsStateWithLifecycle()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
 

@@ -4,6 +4,7 @@
  */
 package dev.asfakul.yumeiro.online
 
+import androidx.compose.runtime.Immutable
 import android.os.SystemClock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,12 +20,16 @@ import java.util.concurrent.TimeUnit
  * plus fast mirror latency probing for the Servers list.
  */
 object ArtworkEnricher {
+    @Immutable
     data class Art(
         val posterUrl: String? = null,
         val backdropUrl: String? = null,
         val clearLogoUrl: String? = null,
         val imdbId: String? = null,
     )
+
+    private val YEAR_SUFFIX_RX = Regex("""\s*\(\d{4}\)$""")
+    private val IMDB_RX = Regex("tt\\d{6,}")
 
     private val artCache = ConcurrentHashMap<String, Art>()
     private val pingCache = ConcurrentHashMap<String, Int>()
@@ -44,7 +49,7 @@ object ArtworkEnricher {
         imdbIdHint: String? = null,
         isSeries: Boolean = false,
     ): Art = withContext(Dispatchers.IO) {
-        val cleanTitle = title.replace(Regex("""\s*\(\d{4}\)$"""), "").trim()
+        val cleanTitle = title.replace(YEAR_SUFFIX_RX, "").trim()
         if (cleanTitle.isBlank()) return@withContext Art(posterUrl = existingPoster)
         val cacheKey = "${cleanTitle.lowercase()}|${imdbIdHint.orEmpty()}|$isSeries"
         artCache[cacheKey]?.let { cached ->
@@ -52,7 +57,7 @@ object ArtworkEnricher {
         }
 
         val directImdb = imdbIdHint?.takeIf { it.startsWith("tt") }
-            ?: Regex("tt\\d{6,}").find(url)?.value
+            ?: IMDB_RX.find(url)?.value
 
         if (directImdb != null) {
             val art = Art(

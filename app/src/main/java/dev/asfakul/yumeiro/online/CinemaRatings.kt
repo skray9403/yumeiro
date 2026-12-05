@@ -4,6 +4,7 @@
  */
 package dev.asfakul.yumeiro.online
 
+import androidx.compose.runtime.Immutable
 import android.content.Context
 import android.content.SharedPreferences
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +20,7 @@ import java.util.concurrent.ConcurrentHashMap
  * with a 24-hour persistent disk cache so revisited titles show scores instantaneously.
  */
 object CinemaRatings {
+    @Immutable
     data class Scores(
         val letterboxd: Double? = null,
         val rottenTomatoes: Int? = null,
@@ -43,6 +45,9 @@ object CinemaRatings {
     private const val UA =
         "Mozilla/5.0 (Linux; Android 15; Pixel 8a) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 
+    private val YEAR_PAREN_RX = Regex("""\(\d{4}\)""")
+    private val YEAR_SUFFIX_RX = Regex("""\s*\(\d{4}\)$""")
+    private val NON_ALNUM_RX = Regex("""[^a-z0-9]+""")
     private val LB_META_RX = Regex("""twitter:data2"\s+content="([0-9.]+)\s+out\s+of\s+5""", RegexOption.IGNORE_CASE)
     private val LB_LD_RX = Regex(""""ratingValue"\s*:\s*([0-9.]+)""")
     private val RT_CRITICS_RX = Regex(""""criticsScore"\s*:\s*\{[^}]*"score"\s*:\s*"?(\d{1,3})"?""")
@@ -51,10 +56,10 @@ object CinemaRatings {
 
     private fun slugify(raw: String, sep: String): String = raw
         .lowercase()
-        .replace(Regex("""\(\d{4}\)"""), " ")
+        .replace(YEAR_PAREN_RX, " ")
         .replace("'", "")
         .replace("&", "and")
-        .replace(Regex("""[^a-z0-9]+"""), sep)
+        .replace(NON_ALNUM_RX, sep)
         .trim(sep[0])
 
     private fun readDisk(key: String): Scores? {
@@ -88,7 +93,7 @@ object CinemaRatings {
         context: Context? = null,
     ): Scores = withContext(Dispatchers.IO) {
         if (context != null) init(context)
-        val cleanTitle = title.replace(Regex("""\s*\(\d{4}\)$"""), "").trim()
+        val cleanTitle = title.replace(YEAR_SUFFIX_RX, "").trim()
         if (cleanTitle.isBlank()) return@withContext Scores()
         val key = "${cleanTitle.lowercase()}|${year ?: ""}|${imdbId.orEmpty()}|$isSeries"
         cache[key]?.let { return@withContext it }

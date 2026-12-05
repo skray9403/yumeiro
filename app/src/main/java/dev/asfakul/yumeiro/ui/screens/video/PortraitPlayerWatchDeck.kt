@@ -4,6 +4,7 @@
  */
 package dev.asfakul.yumeiro.ui.screens.video
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -73,14 +74,14 @@ fun ColumnScope.PortraitPlayerWatchDeck(
     val context = LocalContext.current
     val appCtx = remember(context) { context.applicationContext }
     val palette = LocalAppPalette.current ?: LocalMtPalette.current
-    val session by OnlineSession.state.collectAsState()
-    val tryingIndex by OnlineSession.tryingIndex.collectAsState()
-    val marks by OnlineBookmarks.marks.collectAsState()
-    val downloaderPkg by DownloaderPrefs.selectedPkg.collectAsState()
-    val fastStart by DownloaderPrefs.fastStart.collectAsState()
-    val aotEnabled by DownloaderPrefs.aotEnabled.collectAsState()
-    val aotState by dev.asfakul.yumeiro.stream.AotStreamEngine.state.collectAsState()
-    val diag by PlaybackDiagnostics.state.collectAsState()
+    val session by OnlineSession.state.collectAsStateWithLifecycle()
+    val tryingIndex by OnlineSession.tryingIndex.collectAsStateWithLifecycle()
+    val marks by OnlineBookmarks.marks.collectAsStateWithLifecycle()
+    val downloaderPkg by DownloaderPrefs.selectedPkg.collectAsStateWithLifecycle()
+    val fastStart by DownloaderPrefs.fastStart.collectAsStateWithLifecycle()
+    val aotEnabled by DownloaderPrefs.aotEnabled.collectAsStateWithLifecycle()
+    val aotState by dev.asfakul.yumeiro.stream.AotStreamEngine.state.collectAsStateWithLifecycle()
+    val diag by PlaybackDiagnostics.state.collectAsStateWithLifecycle()
     var showCastDialog by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -109,7 +110,7 @@ fun ColumnScope.PortraitPlayerWatchDeck(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // Title & Source Status
-        item(key = "title") {
+        item(key = "title", contentType = "title") {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -163,7 +164,7 @@ fun ColumnScope.PortraitPlayerWatchDeck(
         }
 
         // Quick Action Split Buttons: ADM / 1DM · Watchlist · Fast-Start
-        item(key = "actions") {
+        item(key = "actions", contentType = "actions") {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val dlLabel = when (downloaderPkg) {
                     ExternalDownloader.IN_APP, ExternalDownloader.CHOOSER -> "Ketch / ADM"
@@ -339,7 +340,7 @@ fun ColumnScope.PortraitPlayerWatchDeck(
         }
 
         // Live Server Health Indicator
-        item(key = "server_health") {
+        item(key = "server_health", contentType = "health") {
             val bufSec = (diag.bufferedAheadMs / 1000L).toInt()
             val mbps = if (diag.bitrate > 0) "%.1f Mbps".format(diag.bitrate / 1_000_000.0) else null
             val resLabel = when {
@@ -407,7 +408,7 @@ fun ColumnScope.PortraitPlayerWatchDeck(
         // Inline Live Server List (highlights whichever server is currently being tried or playing)
         if (onlineState != null && onlineState.links.isNotEmpty()) {
             val visibleLinks = onlineState.links.take(onlineState.shownLinks)
-            item(key = "srv_header") {
+            item(key = "srv_header", contentType = "header") {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -431,7 +432,7 @@ fun ColumnScope.PortraitPlayerWatchDeck(
                 }
             }
 
-            itemsIndexed(visibleLinks, key = { idx, link -> "srv_${idx}_${link.url}" }) { idx, link ->
+            itemsIndexed(visibleLinks, key = { idx, link -> "srv_${idx}_${link.url}" }, contentType = { _, _ -> "server_row" }) { idx, link ->
                 var latencyMs by remember(link.url) { mutableStateOf<Int?>(null) }
                 LaunchedEffect(link.url) {
                     if (idx < 8) {
@@ -550,7 +551,7 @@ fun ColumnScope.PortraitPlayerWatchDeck(
 
         // Episodes List (if watching a series)
         if (onlineState != null && onlineState.episodes.size > 1) {
-            item(key = "ep_header") {
+            item(key = "ep_header", contentType = "header") {
                 Text(
                     text = "Episodes (${onlineState.episodes.size})",
                     color = primaryText,
@@ -559,7 +560,7 @@ fun ColumnScope.PortraitPlayerWatchDeck(
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }
-            itemsIndexed(onlineState.episodes) { idx, ep ->
+            itemsIndexed(onlineState.episodes, contentType = { _, _ -> "episode_row" }) { idx, ep ->
                 val isCurrent = idx == onlineState.index
                 Surface(
                     shape = RoundedCornerShape(16.dp),

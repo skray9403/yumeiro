@@ -34,11 +34,10 @@ object SeamlessMirrorSwitcher {
     @Volatile private var probing = false
 
     private val probeClient by lazy {
-        OkHttpClient.Builder()
+        dev.asfakul.yumeiro.online.YumeiroHttp.shared.newBuilder()
             .connectTimeout(1300, TimeUnit.MILLISECONDS)
             .readTimeout(1300, TimeUnit.MILLISECONDS)
             .callTimeout(1600, TimeUnit.MILLISECONDS)
-            .followRedirects(true)
             .build()
     }
 

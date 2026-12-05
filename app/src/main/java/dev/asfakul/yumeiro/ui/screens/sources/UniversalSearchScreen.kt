@@ -4,6 +4,7 @@
  */
 package dev.asfakul.yumeiro.ui.screens.sources
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -93,7 +94,7 @@ fun UniversalSearchScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val extSnap by ExtensionManager.state.collectAsState()
+    val extSnap by ExtensionManager.state.collectAsStateWithLifecycle()
     val installed = extSnap.installed
     val focusRequester = remember { FocusRequester() }
     val listState = rememberLazyListState()
@@ -265,7 +266,7 @@ fun UniversalSearchScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (query.isBlank() && results.isEmpty()) {
-                    item(key = "search_hint") {
+                    item(key = "search_hint", contentType = "hint") {
                         Surface(
                             shape = RoundedCornerShape(18.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
@@ -280,7 +281,7 @@ fun UniversalSearchScreen(
                             )
                         }
                     }
-                    item(key = "quick_cats") {
+                    item(key = "quick_cats", contentType = "chips") {
                         Column {
                             QuickSearchRow(Icons.Outlined.Movie, "Movies") { query = "2025"; runSearch("2025") }
                             QuickSearchRow(Icons.Outlined.Tv, "TV Shows") { query = "Season 1"; runSearch("Season 1") }
@@ -288,7 +289,7 @@ fun UniversalSearchScreen(
                         }
                     }
                 } else {
-                    items(results, key = { it.key }) { item ->
+                    items(results, key = { it.key }, contentType = { "result_row" }) { item ->
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
