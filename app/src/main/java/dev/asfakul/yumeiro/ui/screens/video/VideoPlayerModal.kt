@@ -1420,7 +1420,7 @@ private fun VideoPlayerModalContent(
         if (!pipSupported || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return@LaunchedEffect
         val w = activeVideoFormat?.width?.takeIf { it > 0 } ?: video.width
         val h = activeVideoFormat?.height?.takeIf { it > 0 } ?: video.height
-        runCatching { act.setPictureInPictureParams(PipController.params(context, w, h, isPlaying, autoPipEnabled && isPlaying, hasNext = onNext != null)) }
+        runCatching { act.setPictureInPictureParams(PipController.params(context, w, h, isPlaying, autoPipEnabled && isPlaying, hasNext = nextVideo != null)) }
         PipController.onUserLeaveHint = if (autoPipEnabled && isPlaying && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             { isControlsVisible = false; PipController.enter(act, w, h, true) }
         } else null
@@ -1434,7 +1434,7 @@ private fun VideoPlayerModalContent(
                     PipController.CONTROL_FORWARD -> seekPlayer(
                         dev.asfakul.yumeiro.player.SeekMath.forward(exoPlayer.currentPosition, 10_000L, dev.asfakul.yumeiro.player.SeekMath.known(exoPlayer.duration, durationMs)),
                     )
-                    PipController.CONTROL_NEXT -> onNext?.invoke()
+                    PipController.CONTROL_NEXT -> if (nextVideo != null) onNextVideo()
                 }
             }
         }
