@@ -2,6 +2,7 @@
  * Yumeiro — Copyright (C) 2026 siamform
  * Licensed under the GNU General Public License v3.0 or later. See LICENSE and TRADEMARKS.md.
  */
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 package dev.asfakul.yumeiro.ui.screens.home
 
 import android.app.Activity

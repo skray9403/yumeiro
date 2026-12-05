@@ -146,7 +146,7 @@ object DiscoveryEngine {
                     .build()
                 val first = http.newCall(searchReq).execute().use { r ->
                     if (!r.isSuccessful) return@runCatching emptyList()
-                    JSONArray(r.body.string()).optJSONObject(0)
+                    JSONArray(r.body?.string().orEmpty()).optJSONObject(0)
                 } ?: return@runCatching emptyList()
                 val type = first.optString("type", "movie")
                 val obj = first.optJSONObject(type) ?: return@runCatching emptyList()
@@ -160,7 +160,7 @@ object DiscoveryEngine {
                     .build()
                 http.newCall(relReq).execute().use { r ->
                     if (!r.isSuccessful) emptyList()
-                    else parseTraktArray(JSONArray(r.body.string()), if (type == "show") "TV series" else "Movie")
+                    else parseTraktArray(JSONArray(r.body?.string().orEmpty()), if (type == "show") "TV series" else "Movie")
                 }
             }.getOrDefault(emptyList())
             if (res.isNotEmpty()) return@withContext res
@@ -172,7 +172,7 @@ object DiscoveryEngine {
                     .build()
                 val first = http.newCall(sReq).execute().use { r ->
                     if (!r.isSuccessful) return@runCatching emptyList()
-                    JSONObject(r.body.string()).optJSONArray("results")?.optJSONObject(0)
+                    JSONObject(r.body?.string().orEmpty()).optJSONArray("results")?.optJSONObject(0)
                 } ?: return@runCatching emptyList()
                 val id = first.optInt("id", 0)
                 val mt = first.optString("media_type", "movie").takeIf { it == "movie" || it == "tv" } ?: "movie"
@@ -182,7 +182,7 @@ object DiscoveryEngine {
                     .build()
                 http.newCall(recReq).execute().use { r ->
                     if (!r.isSuccessful) emptyList()
-                    else parseTmdbResults(JSONObject(r.body.string()).optJSONArray("results"), mt == "tv")
+                    else parseTmdbResults(JSONObject(r.body?.string().orEmpty()).optJSONArray("results"), mt == "tv")
                 }
             }.getOrDefault(emptyList())
             if (res.isNotEmpty()) return@withContext res
@@ -197,7 +197,7 @@ object DiscoveryEngine {
             val req = Request.Builder().url(url).build()
             http.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@runCatching emptyList()
-                val docs = JSONObject(resp.body.string()).optJSONObject("response")?.optJSONArray("docs")
+                val docs = JSONObject(resp.body?.string().orEmpty()).optJSONObject("response")?.optJSONArray("docs")
                     ?: return@runCatching emptyList()
                 List(docs.length()) { i ->
                     val d = docs.getJSONObject(i)
@@ -252,7 +252,7 @@ object DiscoveryEngine {
                 val req = Request.Builder().url("https://opensubtitles-v3.strem.io/$path").build()
                 http.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) return@runCatching emptyList()
-                    val arr = JSONObject(resp.body.string()).optJSONArray("subtitles") ?: return@runCatching emptyList()
+                    val arr = JSONObject(resp.body?.string().orEmpty()).optJSONArray("subtitles") ?: return@runCatching emptyList()
                     buildList {
                         for (i in 0 until arr.length().coerceAtMost(20)) {
                             val o = arr.optJSONObject(i) ?: continue
@@ -281,7 +281,7 @@ object DiscoveryEngine {
             .build()
         http.newCall(req).execute().use { r ->
             if (!r.isSuccessful) return@runCatching emptyList()
-            parseTraktArray(JSONArray(r.body.string()), if (kind == "shows") "TV series" else "Movie")
+            parseTraktArray(JSONArray(r.body?.string().orEmpty()), if (kind == "shows") "TV series" else "Movie")
         }
     }.getOrDefault(emptyList())
 
@@ -319,7 +319,7 @@ object DiscoveryEngine {
         val req = Request.Builder().url("https://api.themoviedb.org/3/discover/$endpoint?$params").build()
         http.newCall(req).execute().use { r ->
             if (!r.isSuccessful) return@runCatching emptyList()
-            parseTmdbResults(JSONObject(r.body.string()).optJSONArray("results"), isTv)
+            parseTmdbResults(JSONObject(r.body?.string().orEmpty()).optJSONArray("results"), isTv)
         }
     }.getOrDefault(emptyList())
 
@@ -361,7 +361,7 @@ object DiscoveryEngine {
         val req = Request.Builder().url(url).build()
         http.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) return@runCatching emptyList()
-            val metas = JSONObject(resp.body.string()).optJSONArray("metas") ?: return@runCatching emptyList()
+            val metas = JSONObject(resp.body?.string().orEmpty()).optJSONArray("metas") ?: return@runCatching emptyList()
             buildList {
                 for (i in 0 until metas.length().coerceAtMost(18)) {
                     val m = metas.optJSONObject(i) ?: continue

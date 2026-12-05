@@ -133,7 +133,7 @@ object SeamlessMirrorSwitcher {
                         probeClient.newCall(rb.build()).execute().use { resp ->
                             if (resp.code in 200..299 || resp.code == 206) {
                                 val buf = ByteArray(2048)
-                                resp.body.byteStream().read(buf) > 0
+                                (resp.body?.byteStream()?.read(buf) ?: 0) > 0
                             } else false
                         }
                     }.getOrDefault(false)

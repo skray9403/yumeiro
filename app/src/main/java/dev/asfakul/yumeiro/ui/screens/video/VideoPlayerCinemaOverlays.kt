@@ -2,6 +2,7 @@
  * Yumeiro — Copyright (C) 2026 siamform
  * Licensed under the GNU General Public License v3.0 or later. See LICENSE and TRADEMARKS.md.
  */
+@file:OptIn(androidx.media3.common.util.UnstableApi::class)
 package dev.asfakul.yumeiro.ui.screens.video
 
 import android.content.Context
@@ -182,7 +183,7 @@ fun ScrubPreviewBubble(
                     val sign = if (deltaMs >= 0L) "+" else "-"
                     Text(
                         text = "$sign${abs(deltaMs) / 1000L}s",
-                        color = Color(0xFFD8E0E0E0),
+                        color = Color(0xD8E0E0E0),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                     )
