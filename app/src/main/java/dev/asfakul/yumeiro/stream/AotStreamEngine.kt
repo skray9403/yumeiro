@@ -38,8 +38,9 @@ import java.util.concurrent.TimeUnit
 @OptIn(UnstableApi::class)
 object AotStreamEngine {
     private const val TAG = "AotStreamEngine"
-    private const val CHUNK_BYTES = 4L * 1024L * 1024L // 4 MB sequential steps
+    private const val CHUNK_BYTES = 512L * 1024L // 512 KB spans prevent SimpleCache lock contention with ExoPlayer
     private const val AHEAD_WINDOW_BYTES = 320L * 1024L * 1024L // Stay up to 320 MB ahead of playhead
+    @Volatile private var playerBufferedAheadMs: Long = 10_000L
 
     data class State(
         val active: Boolean = false,
@@ -79,7 +80,8 @@ object AotStreamEngine {
     }
 
     /** Called periodically by VideoPlayerModal so the sliding AOT window tracks the user's playhead. */
-    fun updatePlaybackProgress(positionMs: Long, durationMs: Long) {
+    fun updatePlaybackProgress(positionMs: Long, durationMs: Long, bufferedAheadMs: Long = 10_000L) {
+        playerBufferedAheadMs = bufferedAheadMs
         val total = _state.value.totalBytes
         if (total > 0L && durationMs > 0L && positionMs >= 0L) {
             val ratio = (positionMs.toDouble() / durationMs.toDouble()).coerceIn(0.0, 1.0)
@@ -151,8 +153,8 @@ object AotStreamEngine {
 
                 var offset = 0L
                 while (isActive) {
-                    while (isActive && pausedFlag) {
-                        delay(250L)
+                    while (isActive && (pausedFlag || playerBufferedAheadMs < 6_000L || dev.asfakul.yumeiro.player.CinemaPrefs.shouldThrottleForBatteryOrHeat(context))) {
+                        delay(350L)
                     }
                     if (!isActive) break
 

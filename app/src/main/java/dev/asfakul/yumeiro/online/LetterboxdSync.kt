@@ -117,6 +117,72 @@ object LetterboxdSync {
             }
         }
 
+    /**
+     * Imports a private Letterboxd Watchlist or Custom List CSV export (e.g. watchlist.csv from
+     * letterboxd.com/settings/data/). Supports standard columns: Date,Name,Year,Letterboxd URI
+     * or Position,Name,Year,URL.
+     */
+    suspend fun importCsv(context: Context, csvContent: String, listLabel: String = "Private List"): Result<Int> =
+        withContext(Dispatchers.IO) {
+            val appCtx = context.applicationContext
+            init(appCtx)
+            runCatching {
+                val lines = csvContent.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.toList()
+                if (lines.size < 2) error("CSV appears empty — export watchlist.csv or a list CSV from Letterboxd")
+                val headerCols = parseCsvRow(lines.first()).map { it.lowercase().trim() }
+                val nameIdx = headerCols.indexOfFirst { it == "name" || it == "title" }.takeIf { it >= 0 } ?: 1
+                val urlIdx = headerCols.indexOfFirst { it.contains("uri") || it.contains("url") }.takeIf { it >= 0 } ?: (headerCols.size - 1)
+                OnlineBookmarks.ensureLoaded(appCtx)
+                var count = 0
+                lines.drop(1).forEach { line ->
+                    val cols = parseCsvRow(line)
+                    val title = cols.getOrNull(nameIdx)?.trim().orEmpty()
+                    if (title.isBlank()) return@forEach
+                    val uri = cols.getOrNull(urlIdx)?.trim()?.takeIf { it.startsWith("http") }
+                        ?: "https://letterboxd.com/film/${title.lowercase().replace(Regex("[^a-z0-9]+"), "-")}/"
+                    val item = OnlineItem(
+                        name = title,
+                        url = uri,
+                        api = API_NAME,
+                        posterUrl = null,
+                        type = "Movie",
+                    )
+                    OnlineBookmarks.save(appCtx, item, OnlineBookmarks.Status.PLAN)
+                    count++
+                }
+                if (count == 0) error("No films found in CSV")
+                val now = System.currentTimeMillis()
+                appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putString(KEY_USER, listLabel)
+                    .putLong(KEY_LAST_SYNC, now)
+                    .putInt(KEY_LAST_COUNT, count)
+                    .apply()
+                _state.value = State(username = listLabel, syncing = false, lastSyncMs = now, lastCount = count, error = null)
+                count
+            }.onFailure { err ->
+                _state.value = _state.value.copy(syncing = false, error = err.message ?: "CSV import failed")
+            }
+        }
+
+    private fun parseCsvRow(line: String): List<String> {
+        val out = mutableListOf<String>()
+        val sb = StringBuilder()
+        var inQuotes = false
+        var i = 0
+        while (i < line.length) {
+            val c = line[i]
+            when {
+                c == '"' && inQuotes && i + 1 < line.length && line[i + 1] == '"' -> { sb.append('"'); i++ }
+                c == '"' -> inQuotes = !inQuotes
+                c == ',' && !inQuotes -> { out.add(sb.toString()); sb.clear() }
+                else -> sb.append(c)
+            }
+            i++
+        }
+        out.add(sb.toString())
+        return out
+    }
+
     fun clear(context: Context) {
         val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         p.edit().clear().apply()
@@ -171,20 +237,19 @@ object LetterboxdSync {
     suspend fun sync(context: Context, usernameRaw: String): Result<Int> {
         val appCtx = context.applicationContext
         init(appCtx)
-        val username = usernameRaw.trim().removePrefix("@").lowercase()
+        val cleanedInput = usernameRaw.trim()
+        val isCustomListUrl = cleanedInput.startsWith("http://") || cleanedInput.startsWith("https://")
+        val username = if (isCustomListUrl) cleanedInput else cleanedInput.removePrefix("@").lowercase()
         if (username.isBlank()) {
-            return Result.failure(IllegalArgumentException("Enter a Letterboxd username"))
+            return Result.failure(IllegalArgumentException("Enter a Letterboxd username or list URL"))
         }
         _state.value = _state.value.copy(username = username, syncing = true, error = null)
         return withContext(Dispatchers.IO) {
             runCatching {
                 val films = LinkedHashMap<String, ParsedFilm>()
+                val baseListUrl = if (isCustomListUrl) cleanedInput.trimEnd('/') + "/" else "https://letterboxd.com/$username/watchlist/"
                 for (page in 1..3) {
-                    val url = if (page == 1) {
-                        "https://letterboxd.com/$username/watchlist/"
-                    } else {
-                        "https://letterboxd.com/$username/watchlist/page/$page/"
-                    }
+                    val url = if (page == 1) baseListUrl else "${baseListUrl}page/$page/"
                     val req = Request.Builder()
                         .url(url)
                         .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")

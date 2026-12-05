@@ -52,12 +52,16 @@ internal object DragRule {
     fun pick(
         held: Boolean, dx: Float, dy: Float, startX: Float, width: Float,
         swipeDown: Boolean, swipeUp: Boolean,
+        disableVolumeBrightness: Boolean = false,
     ): DragMode {
         val centre = width > 0f && startX / width in 0.3f..0.7f
         return when {
             // After a hold only a downward slide means something (→ PiP).
             held -> if (dy > 0f && abs(dy) >= abs(dx)) DragMode.HOLD_SWIPE_DOWN else DragMode.NONE
             abs(dx) > abs(dy) -> DragMode.SEEK
+            disableVolumeBrightness && dy < 0f && swipeUp -> DragMode.SWIPE_UP
+            disableVolumeBrightness && dy > 0f && swipeDown -> DragMode.SWIPE_DOWN
+            disableVolumeBrightness -> DragMode.NONE
             centre && dy > 0f && swipeDown -> DragMode.SWIPE_DOWN
             centre && dy < 0f && swipeUp -> DragMode.SWIPE_UP
             startX < width / 2f -> DragMode.BRIGHTNESS
@@ -85,8 +89,12 @@ fun VideoGestureOverlay(
     onSwipeDown: (() -> Unit)? = null,
     /** Live drag distance in px while swiping down (0 when not swiping), for a follow-the-finger effect. */
     onSwipeDownProgress: (Float) -> Unit = {},
-    /** F-12 vertical mode: called when the user drags up from the centre far enough. Null disables it. */
+    /** F-12 vertical mode / docked mode: called when the user drags up far enough. Null disables it. */
     onSwipeUp: (() -> Unit)? = null,
+    /** Live upward drag distance in px while swiping up (YouTube 1:1 swipe-to-expand). */
+    onSwipeUpProgress: (Float) -> Unit = {},
+    /** When true (vertical/docked player), disables left/right brightness & volume vertical drags. */
+    disableVolumeBrightness: Boolean = false,
     /**
      * YouTube-style: touch and hold anywhere on the video, then slide down → picture-in-picture.
      * Null disables it (the hold then behaves like a normal touch).
@@ -115,6 +123,8 @@ fun VideoGestureOverlay(
     val currentOnSwipeDown by rememberUpdatedState(onSwipeDown)
     val currentOnSwipeDownProgress by rememberUpdatedState(onSwipeDownProgress)
     val currentOnSwipeUp by rememberUpdatedState(onSwipeUp)
+    val currentOnSwipeUpProgress by rememberUpdatedState(onSwipeUpProgress)
+    val currentDisableVolBright by rememberUpdatedState(disableVolumeBrightness)
     val coroutineScope = rememberCoroutineScope()
     var pendingSingleTapJob by remember { mutableStateOf<Job?>(null) }
     var lastTapTimeMs by remember { mutableLongStateOf(0L) }
@@ -240,8 +250,9 @@ fun VideoGestureOverlay(
                                     if (dy > maxOf(height * 0.18f, 48.dp.toPx())) currentOnSwipeDown?.invoke()
                                 }
                                 if (dragDirection == DragMode.SWIPE_UP) {
+                                    currentOnSwipeUpProgress(0f)
                                     val dy = startY - pointer.position.y
-                                    if (dy > maxOf(height * 0.18f, 48.dp.toPx())) currentOnSwipeUp?.invoke()
+                                    if (dy > maxOf(height * 0.16f, 44.dp.toPx())) currentOnSwipeUp?.invoke()
                                 }
                                 if (dragDirection == DragMode.HOLD_SWIPE_DOWN) {
                                     currentOnSwipeDownProgress(0f)
@@ -309,7 +320,8 @@ fun VideoGestureOverlay(
                                 pendingSingleTapJob = null
 
                                 dragDirection = DragRule.pick(held, totalDx, totalDy, startX, width,
-                                    swipeDown = currentOnSwipeDown != null, swipeUp = currentOnSwipeUp != null)
+                                    swipeDown = currentOnSwipeDown != null, swipeUp = currentOnSwipeUp != null,
+                                    disableVolumeBrightness = currentDisableVolBright)
 
                                 if (dragDirection == DragMode.SEEK) {
                                     currentOnScrubStart()
@@ -327,7 +339,8 @@ fun VideoGestureOverlay(
                                 DragMode.BRIGHTNESS -> currentOnBrightnessDelta(-deltaY / height)
                                 DragMode.VOLUME -> currentOnVolumeDelta(-deltaY / height)
                                 DragMode.SWIPE_DOWN, DragMode.HOLD_SWIPE_DOWN -> currentOnSwipeDownProgress((pointer.position.y - startY).coerceAtLeast(0f))
-                                DragMode.SWIPE_UP, DragMode.NONE -> {}
+                                DragMode.SWIPE_UP -> currentOnSwipeUpProgress((startY - pointer.position.y).coerceAtLeast(0f))
+                                DragMode.NONE -> {}
                             }
                         }
                     }

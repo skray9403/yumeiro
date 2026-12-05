@@ -71,9 +71,11 @@ fun DlnaCastSheet(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val state by DlnaCastController.state.collectAsState()
+    val nectarState by dev.asfakul.yumeiro.stream.YumeiroNectarBridge.state.collectAsState()
 
     LaunchedEffect(Unit) {
         DlnaCastController.scan()
+        dev.asfakul.yumeiro.stream.YumeiroNectarBridge.start(context.applicationContext)
     }
 
     ModalBottomSheet(
@@ -90,6 +92,93 @@ fun DlnaCastSheet(
                 .navigationBarsPadding()
                 .padding(bottom = 16.dp),
         ) {
+            // NectarLink Continuity Handoff & LAN Watch-Together Sync
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "NectarLink & LAN Watch Together",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                if (nectarState.peers.isEmpty()) {
+                    Text(
+                        text = "Searching for nearby Yumeiro / NectarLink devices on Wi-Fi…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    val onlineNow = dev.asfakul.yumeiro.online.OnlineSession.state.value
+                    nectarState.peers.forEach { peer ->
+                        val synced = nectarState.watchTogetherPeer?.deviceId == peer.deviceId
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            tonalElevation = 2.dp,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(peer.displayName, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        if (synced) "Watch Together active" else "${peer.host}:${peer.port}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (synced) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    TextButton(onClick = {
+                                        scope.launch {
+                                            val ok = dev.asfakul.yumeiro.stream.YumeiroNectarBridge.sendHandoff(
+                                                peer = peer,
+                                                title = title,
+                                                api = onlineNow?.api.orEmpty(),
+                                                detailUrl = onlineNow?.detail?.url.orEmpty(),
+                                                streamUrl = activeStreamUrl,
+                                                posterUrl = onlineNow?.detail?.posterUrl,
+                                                season = onlineNow?.episode?.season,
+                                                episode = onlineNow?.episode?.episode,
+                                                positionMs = currentPositionMs,
+                                                isPlaying = true,
+                                                watchTogether = false,
+                                            )
+                                            Toast.makeText(context, if (ok) "Sent handoff to ${peer.displayName}" else "Handoff failed", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }) { Text("Handoff") }
+                                    TextButton(onClick = {
+                                        if (synced) {
+                                            dev.asfakul.yumeiro.stream.YumeiroNectarBridge.setWatchTogetherPeer(null)
+                                        } else {
+                                            dev.asfakul.yumeiro.stream.YumeiroNectarBridge.setWatchTogetherPeer(peer)
+                                            scope.launch {
+                                                dev.asfakul.yumeiro.stream.YumeiroNectarBridge.sendHandoff(
+                                                    peer = peer,
+                                                    title = title,
+                                                    api = onlineNow?.api.orEmpty(),
+                                                    detailUrl = onlineNow?.detail?.url.orEmpty(),
+                                                    streamUrl = activeStreamUrl,
+                                                    posterUrl = onlineNow?.detail?.posterUrl,
+                                                    season = onlineNow?.episode?.season,
+                                                    episode = onlineNow?.episode?.episode,
+                                                    positionMs = currentPositionMs,
+                                                    isPlaying = true,
+                                                    watchTogether = true,
+                                                )
+                                            }
+                                        }
+                                    }) { Text(if (synced) "Unlink" else "Sync") }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

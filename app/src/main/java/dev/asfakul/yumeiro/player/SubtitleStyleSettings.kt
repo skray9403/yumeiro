@@ -95,14 +95,17 @@ object SubtitleStyleSettings {
         lift = if (s.lift.isFinite()) s.lift.coerceIn(0f, SubtitleStyle.MAX_LIFT) else 0f,
     )
 
-    fun captionStyle(s: SubtitleStyle): CaptionStyleCompat {
+    const val HDR_SDR_CLAMPED_WHITE: Int = 0xD8E0E0E0.toInt()
+
+    fun captionStyle(s: SubtitleStyle, hdrSdrClamp: Boolean = false): CaptionStyleCompat {
         val bg = if (s.edge == SubtitleStyle.Edge.BOX) 0xB3000000.toInt() else Color.TRANSPARENT
         val edgeType = when (s.edge) {
             SubtitleStyle.Edge.OUTLINE -> CaptionStyleCompat.EDGE_TYPE_OUTLINE
             SubtitleStyle.Edge.SHADOW -> CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW
             SubtitleStyle.Edge.BOX, SubtitleStyle.Edge.NONE -> CaptionStyleCompat.EDGE_TYPE_NONE
         }
-        return CaptionStyleCompat(s.color.argb, bg, Color.TRANSPARENT, edgeType, Color.BLACK,
+        val fg = if (hdrSdrClamp && s.color == SubtitleStyle.TextColor.WHITE) HDR_SDR_CLAMPED_WHITE else s.color.argb
+        return CaptionStyleCompat(fg, bg, Color.TRANSPARENT, edgeType, Color.BLACK,
             if (s.bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT)
     }
 

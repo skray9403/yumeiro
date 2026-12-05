@@ -714,12 +714,23 @@ private fun SettingsCategoryPage(
                         val scope = rememberCoroutineScope()
                         val lbState by dev.asfakul.yumeiro.online.LetterboxdSync.state.collectAsState()
                         var lbUser by remember(lbState.username) { mutableStateOf(lbState.username) }
+                        var lbListUrl by remember { mutableStateOf("") }
+                        val csvPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+                            contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+                        ) { uri ->
+                            if (uri != null) {
+                                scope.launch {
+                                    val text = appCtx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                                    if (text.isNotBlank()) dev.asfakul.yumeiro.online.LetterboxdSync.importCsv(appCtx, text)
+                                }
+                            }
+                        }
                         LaunchedEffect(Unit) { dev.asfakul.yumeiro.online.LetterboxdSync.init(appCtx) }
                         SettingsCard {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Letterboxd Watchlist Sync", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text("Letterboxd Watchlist & Private Lists", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Text(
-                                    lbState.error ?: if (lbState.lastCount > 0) "${lbState.lastCount} films synced from @${lbState.username}" else "Sync your public Letterboxd watchlist into Yumeiro Watchlist.",
+                                    lbState.error ?: if (lbState.lastCount > 0) "${lbState.lastCount} films synced (${lbState.username})" else "Sync public watchlist, custom/private list URL, or import a private Letterboxd CSV export.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (lbState.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -730,18 +741,109 @@ private fun SettingsCategoryPage(
                                     label = { Text("Letterboxd username") },
                                     modifier = Modifier.fillMaxWidth(),
                                 )
-                                Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                                OutlinedTextField(
+                                    value = lbListUrl,
+                                    onValueChange = { lbListUrl = it },
+                                    singleLine = true,
+                                    label = { Text("Optional list URL (public or unlisted)") },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), modifier = Modifier.fillMaxWidth()) {
+                                    androidx.compose.material3.OutlinedButton(
+                                        enabled = !lbState.syncing,
+                                        onClick = { csvPicker.launch(arrayOf("text/*", "text/csv", "application/octet-stream")) },
+                                    ) { Text("Import CSV") }
                                     Button(
-                                        enabled = !lbState.syncing && lbUser.isNotBlank(),
+                                        enabled = !lbState.syncing && (lbUser.isNotBlank() || lbListUrl.isNotBlank()),
                                         onClick = {
                                             scope.launch {
-                                                dev.asfakul.yumeiro.online.LetterboxdSync.sync(appCtx, lbUser)
+                                                dev.asfakul.yumeiro.online.LetterboxdSync.sync(appCtx, lbListUrl.ifBlank { lbUser })
                                             }
                                         },
-                                    ) {
-                                        Text(if (lbState.syncing) "Syncing…" else "Sync now")
+                                    ) { Text(if (lbState.syncing) "Syncing…" else "Sync now") }
+                                }
+                            }
+                        }
+                    }
+                    item("trakt_tmdb_settings") {
+                        val appCtx = context.applicationContext
+                        val cfg by dev.asfakul.yumeiro.online.DiscoveryEngine.config.collectAsState()
+                        var traktId by remember(cfg.traktClientId) { mutableStateOf(cfg.traktClientId) }
+                        var traktTok by remember(cfg.traktOAuthToken) { mutableStateOf(cfg.traktOAuthToken) }
+                        var tmdbKey by remember(cfg.tmdbApiKey) { mutableStateOf(cfg.tmdbApiKey) }
+                        LaunchedEffect(Unit) { dev.asfakul.yumeiro.online.DiscoveryEngine.init(appCtx) }
+                        SettingsCard {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Trakt, TMDB & Discovery", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "Cinemeta, OpenSubtitles v3 & Internet Archive work out-of-the-box. Add Trakt / TMDB keys for personalized genre/language rows & two-way scrobbling.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                OutlinedTextField(value = traktId, onValueChange = { traktId = it }, singleLine = true, label = { Text("Trakt Client ID") }, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(value = traktTok, onValueChange = { traktTok = it }, singleLine = true, label = { Text("Trakt OAuth Access Token (Scrobbling)") }, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(value = tmdbKey, onValueChange = { tmdbKey = it }, singleLine = true, label = { Text("TMDB API Key (v3)") }, modifier = Modifier.fillMaxWidth())
+                                Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                                    Button(onClick = {
+                                        dev.asfakul.yumeiro.online.DiscoveryEngine.saveConfig(appCtx, traktId, traktTok, tmdbKey)
+                                        dev.asfakul.yumeiro.ui.components.AppMessages.info(appCtx, "Trakt & TMDB settings saved")
+                                    }) { Text("Save keys") }
+                                }
+                            }
+                        }
+                    }
+                    item("cinema_v35_settings") {
+                        val appCtx = context.applicationContext
+                        val c by dev.asfakul.yumeiro.player.CinemaPrefs.state.collectAsState()
+                        LaunchedEffect(Unit) { dev.asfakul.yumeiro.player.CinemaPrefs.init(appCtx) }
+                        SettingsCard {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("Cinema, Gestures & Continuity", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text("Double-tap seek interval", style = MaterialTheme.typography.labelLarge)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf(5, 10, 15, 30).forEach { sec ->
+                                        androidx.compose.material3.FilterChip(
+                                            selected = c.doubleTapSeekSec == sec,
+                                            onClick = { dev.asfakul.yumeiro.player.CinemaPrefs.update(appCtx) { it.copy(doubleTapSeekSec = sec) } },
+                                            label = { Text("${sec}s") },
+                                        )
                                     }
                                 }
+                                SettingsToggleRow(
+                                    title = "Ambient Mode (Vertical player only)",
+                                    subtitle = "Soft YouTube-style bloom below the docked video; off in fullscreen",
+                                    checked = c.ambientModeVertical,
+                                    onCheckedChange = { on -> dev.asfakul.yumeiro.player.CinemaPrefs.update(appCtx) { it.copy(ambientModeVertical = on) } },
+                                    testTag = "setting_ambient_vertical",
+                                )
+                                SettingsToggleRow(
+                                    title = "Smart Night Mode (Audio DRC)",
+                                    subtitle = "Compresses loud explosions while lifting quiet dialogue",
+                                    checked = c.nightModeDrc,
+                                    onCheckedChange = { on -> dev.asfakul.yumeiro.player.CinemaPrefs.update(appCtx) { it.copy(nightModeDrc = on) } },
+                                    testTag = "setting_night_mode_drc",
+                                )
+                                SettingsToggleRow(
+                                    title = "SDR-clamped HDR subtitles",
+                                    subtitle = "Soft off-white (#D8E0E0E0) captions during HDR10 / DV playback",
+                                    checked = c.hdrSdrSubtitles,
+                                    onCheckedChange = { on -> dev.asfakul.yumeiro.player.CinemaPrefs.update(appCtx) { it.copy(hdrSdrSubtitles = on) } },
+                                    testTag = "setting_hdr_sdr_subtitles",
+                                )
+                                SettingsToggleRow(
+                                    title = "Battery & Thermal Auto-Guard",
+                                    subtitle = "Pauses AOT prefetch below 15% battery or when Pixel runs warm",
+                                    checked = c.batteryThermalGuard,
+                                    onCheckedChange = { on -> dev.asfakul.yumeiro.player.CinemaPrefs.update(appCtx) { it.copy(batteryThermalGuard = on) } },
+                                    testTag = "setting_battery_thermal_guard",
+                                )
+                                SettingsToggleRow(
+                                    title = "NectarLink & LAN Watch Together",
+                                    subtitle = "Discover nearby Yumeiro devices on Wi-Fi for handoff & synced playback",
+                                    checked = c.nectarLinkEnabled,
+                                    onCheckedChange = { on -> dev.asfakul.yumeiro.player.CinemaPrefs.update(appCtx) { it.copy(nectarLinkEnabled = on) } },
+                                    testTag = "setting_nectar_link",
+                                )
                             }
                         }
                     }

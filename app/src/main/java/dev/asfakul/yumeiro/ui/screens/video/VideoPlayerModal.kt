@@ -1716,10 +1716,24 @@ private fun VideoPlayerModalContent(
     val docked = watchPage != null && !isFullscreen && !hideChrome && !isLandscapeNow
     // The user's own theme (Settings → Appearance) for everything that is not drawn over video.
     val appPalette = dev.asfakul.yumeiro.ui.theme.LocalAppPalette.current ?: dev.asfakul.yumeiro.ui.theme.LocalMtPalette.current
-    // Keep AOT sliding window aligned with the user's current playback position
-    LaunchedEffect(currentPositionMs, durationMs) {
-        dev.asfakul.yumeiro.stream.AotStreamEngine.updatePlaybackProgress(currentPositionMs, durationMs)
-    }
+    // Yumeiro v3.5 Cinema & Smart Playback orchestrator (DRC, Mirror Switcher, AOT Buffer Gate, Trakt Scrobble, Series Memory, Watch Together)
+    CinemaSessionEffects(
+        context = context,
+        exoPlayer = exoPlayer,
+        videoId = video.id,
+        videoTitle = video.title,
+        isPlaying = isPlaying,
+        isBuffering = isBuffering,
+        isEnded = isEnded,
+        currentPositionMs = currentPositionMs,
+        durationMs = durationMs,
+        currentSpeed = currentSpeed,
+        onApplySpeed = { spd ->
+            currentSpeed = spd
+            exoPlayer.playbackParameters = PlaybackParameters(spd)
+        },
+        onToast = { msg -> showToast(msg) },
+    )
     // 8-second silent-stall watchdog: auto-failover to next mirror if stream stalls silently in BUFFERING
     // (skipped while AOT is actively downloading bytes for the current mirror).
     LaunchedEffect(video.id, isBuffering, playerError, isEnded) {
@@ -1795,6 +1809,11 @@ private fun VideoPlayerModalContent(
                 if (swipeDownPx > 0f) {
                     translationY = swipeDownPx * 0.55f
                     val k = (1f - swipeDownPx / (size.height * 1.6f)).coerceIn(0.82f, 1f)
+                    scaleX = k; scaleY = k
+                } else if (docked && chrome.swipeUpPx > 0f) {
+                    val p = (chrome.swipeUpPx / (size.height * 0.85f).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                    translationY = -chrome.swipeUpPx * 0.22f
+                    val k = 1f + (0.09f * p)
                     scaleX = k; scaleY = k
                 }
             }
@@ -1889,7 +1908,13 @@ private fun VideoPlayerModalContent(
                     else -> null
                 },
                 onSwipeDownProgress = { if (!verticalMode) swipeDownPx = it },
-                onSwipeUp = if (verticalMode && VerticalMode.swipeUp(nextVideo != null, isScreenLocked) == VerticalMode.Swipe.NEXT) ({ onNextVideo() }) else null,
+                onSwipeUp = when {
+                    docked && !isScreenLocked -> ({ chrome.swipeUpPx = 0f; isFullscreen = true })
+                    verticalMode && VerticalMode.swipeUp(nextVideo != null, isScreenLocked) == VerticalMode.Swipe.NEXT -> ({ onNextVideo() })
+                    else -> null
+                },
+                onSwipeUpProgress = { if (docked) chrome.swipeUpPx = it },
+                disableVolumeBrightness = docked,
                 // YouTube style: touch and hold the video, then slide down → picture-in-picture
                 // (the in-app floating player where system PiP isn't available).
                 onHoldSwipeDown = when {
@@ -1930,7 +1955,8 @@ private fun VideoPlayerModalContent(
                     isControlsVisible = !isControlsVisible
                 },
                 onDoubleTapLeft = {
-                    seekPlayer((exoPlayer.currentPosition - SEEK_STEP_MS).coerceAtLeast(0L))
+                    val stepMs = dev.asfakul.yumeiro.player.CinemaPrefs.state.value.doubleTapSeekSec * 1000L
+                    seekPlayer((exoPlayer.currentPosition - stepMs).coerceAtLeast(0L))
                     chrome.isDoubleTapForwardVisible = false
                     chrome.isDoubleTapRewindVisible = true
                     chrome.doubleTapHideJob?.cancel()
@@ -1940,7 +1966,8 @@ private fun VideoPlayerModalContent(
                     }
                 },
                 onDoubleTapRight = {
-                    val target = dev.asfakul.yumeiro.player.SeekMath.forward(exoPlayer.currentPosition, SEEK_STEP_MS,
+                    val stepMs = dev.asfakul.yumeiro.player.CinemaPrefs.state.value.doubleTapSeekSec * 1000L
+                    val target = dev.asfakul.yumeiro.player.SeekMath.forward(exoPlayer.currentPosition, stepMs,
                         dev.asfakul.yumeiro.player.SeekMath.known(exoPlayer.duration, durationMs))
                     seekPlayer(target)
                     chrome.isDoubleTapRewindVisible = false
@@ -2136,12 +2163,23 @@ private fun VideoPlayerModalContent(
                 .heightIn(max = 220.dp)
         )
 
-        ScrubSeekHUD(
-            targetTimeMs = chrome.scrubTargetTimeMs,
-            durationMs = durationMs,
+        ScrubPreviewBubble(
+            visible = chrome.isScrubHUDVisible,
+            targetPositionMs = chrome.scrubTargetTimeMs,
             deltaMs = chrome.scrubDeltaMs,
-            isVisible = chrome.isScrubHUDVisible,
-            modifier = Modifier.align(Alignment.Center)
+            posterUrl = dev.asfakul.yumeiro.online.OnlineSession.state.value?.detail?.posterUrl,
+            modifier = Modifier.align(Alignment.Center),
+        )
+
+        SkipIntroAndNextPill(
+            isSeriesEpisode = dev.asfakul.yumeiro.online.OnlineSession.state.value?.episodes?.size?.let { it > 1 } == true,
+            currentPositionMs = currentPositionMs,
+            durationMs = durationMs,
+            hasNext = nextVideo != null,
+            isScreenLocked = isScreenLocked,
+            onSkipIntro = { seekPlayer((exoPlayer.currentPosition + 85_000L).coerceAtMost(durationMs.coerceAtLeast(0L))) },
+            onNextEpisode = onNextVideo,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = if (docked) 48.dp else 88.dp),
         )
 
         DoubleTapFeedback(
@@ -2472,6 +2510,25 @@ private fun VideoPlayerModalContent(
                     boostLevel = nextBoost
                     showToast(if (nextBoost > 0f) "Dialogue boost on (+45%)" else "Dialogue boost off")
                 },
+                nightModeOn = dev.asfakul.yumeiro.player.CinemaPrefs.state.value.nightModeDrc,
+                onNightModeToggle = {
+                    val next = !dev.asfakul.yumeiro.player.CinemaPrefs.state.value.nightModeDrc
+                    dev.asfakul.yumeiro.player.CinemaPrefs.update(context) { it.copy(nightModeDrc = next) }
+                    showToast(if (next) "Smart Night Mode (DRC) on" else "Smart Night Mode off")
+                },
+                ambientVerticalOn = dev.asfakul.yumeiro.player.CinemaPrefs.state.value.ambientModeVertical,
+                onAmbientVerticalToggle = {
+                    val next = !dev.asfakul.yumeiro.player.CinemaPrefs.state.value.ambientModeVertical
+                    dev.asfakul.yumeiro.player.CinemaPrefs.update(context) { it.copy(ambientModeVertical = next) }
+                    showToast(if (next) "Vertical Ambient Mode on" else "Vertical Ambient Mode off")
+                },
+                subtitleDelayMs = dev.asfakul.yumeiro.player.CinemaPrefs.state.value.subtitleDelayMs,
+                onSubtitleDelayNudge = { delta ->
+                    val nextDelay = if (delta == 0L) 0L else dev.asfakul.yumeiro.player.CinemaPrefs.state.value.subtitleDelayMs + delta
+                    dev.asfakul.yumeiro.player.CinemaPrefs.update(context) { it.copy(subtitleDelayMs = nextDelay) }
+                    applySubtitleDelay(nextDelay)
+                    showToast("Subtitle sync: %+.2fs".format(nextDelay / 1000.0))
+                },
             )
         }
         if (showCastSheet) {
@@ -2666,9 +2723,17 @@ private fun VideoPlayerModalContent(
         val dockHandle = remember(lease) {
             PlayerHandle(positionMs = { exoPlayer.currentPosition }, durationMs = { exoPlayer.duration.takeIf { it > 0 } ?: 0L }, seekTo = { exoPlayer.seekTo(it) }, pause = { exoPlayer.pause() }, selectAudio = { k -> selectAudioByKey(k) })
         }
-        Column(Modifier.fillMaxWidth().weight(1f).testTag("watch_page")) {
+        Box(Modifier.fillMaxWidth().weight(1f).background(appPalette.background).testTag("watch_page")) {
+            VerticalAmbientGlow(
+                enabled = dev.asfakul.yumeiro.player.CinemaPrefs.state.value.ambientModeVertical,
+                docked = docked,
+                posterUrl = dev.asfakul.yumeiro.online.OnlineSession.state.value?.detail?.posterUrl,
+                seedKey = video.id,
+                pageBg = appPalette.background,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
             dev.asfakul.yumeiro.ui.theme.AppThemeLayer {
-                Column(Modifier.fillMaxSize().background(appPalette.background)) { watchPage?.invoke(this, dockHandle) }
+                Column(Modifier.fillMaxSize()) { watchPage?.invoke(this, dockHandle) }
             }
         }
     }
@@ -2803,6 +2868,7 @@ internal class PlayerChromeState {
     var showSleepSheet by mutableStateOf(false)
     var showEnhanceSheet by mutableStateOf(false)
     var isScrubHUDVisible by mutableStateOf(false)
+    var swipeUpPx by mutableFloatStateOf(0f)
     var scrubTargetTimeMs by mutableLongStateOf(0L)
     var scrubDeltaMs by mutableLongStateOf(0L)
     var scrubStartTimeMs by mutableLongStateOf(0L)

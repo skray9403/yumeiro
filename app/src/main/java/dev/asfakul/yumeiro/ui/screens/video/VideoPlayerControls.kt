@@ -646,6 +646,12 @@ fun VideoPlayerMoreMenuSheet(
     onCastClick: (() -> Unit)? = null,
     dialogueBoostOn: Boolean = false,
     onDialogueBoostToggle: (() -> Unit)? = null,
+    nightModeOn: Boolean = false,
+    onNightModeToggle: (() -> Unit)? = null,
+    ambientVerticalOn: Boolean = true,
+    onAmbientVerticalToggle: (() -> Unit)? = null,
+    subtitleDelayMs: Long = 0L,
+    onSubtitleDelayNudge: ((Long) -> Unit)? = null,
 ) {
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val isLandscape = cfg.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -755,7 +761,49 @@ fun VideoPlayerMoreMenuSheet(
                 }
             }
             if (onCastClick != null) {
-                sheetRow("Cast to TV (UPnP / DLNA)", "video_cast_menu", androidx.compose.material.icons.Icons.Outlined.Cast, null, true, onCastClick)
+                sheetRow("Cast, NectarLink & Watch Together", "video_cast_menu", androidx.compose.material.icons.Icons.Outlined.Cast, null, true, onCastClick)
+            }
+            if (onNightModeToggle != null) {
+                sheetRow(
+                    "Smart Night Mode (Audio DRC)",
+                    "video_night_mode_menu",
+                    Icons.Default.Bedtime,
+                    if (nightModeOn) "On" else "Off",
+                    false,
+                    onNightModeToggle,
+                )
+            }
+            if (onAmbientVerticalToggle != null) {
+                sheetRow(
+                    "Ambient mode (Vertical player)",
+                    "video_ambient_vertical_menu",
+                    androidx.compose.material.icons.Icons.Default.AutoFixHigh,
+                    if (ambientVerticalOn) "On" else "Off",
+                    false,
+                    onAmbientVerticalToggle,
+                )
+            }
+            if (onSubtitleDelayNudge != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    val sec = subtitleDelayMs / 1000.0
+                    Text(
+                        text = "Subtitle sync (%+.2fs)".format(sec),
+                        color = sheetInk,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.material3.OutlinedButton(onClick = { onSubtitleDelayNudge(-250L) }) { Text("-0.25s") }
+                        androidx.compose.material3.OutlinedButton(onClick = { onSubtitleDelayNudge(0L) }) { Text("0s") }
+                        androidx.compose.material3.OutlinedButton(onClick = { onSubtitleDelayNudge(250L) }) { Text("+0.25s") }
+                    }
+                }
             }
             if (onDialogueBoostToggle != null) {
                 sheetRow(

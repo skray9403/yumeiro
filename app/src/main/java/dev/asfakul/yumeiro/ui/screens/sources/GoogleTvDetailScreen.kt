@@ -106,9 +106,11 @@ fun GoogleTvDetailScreen(
     var retryTick by remember(item.key) { mutableIntStateOf(0) }
     var pendingAutoPlay by remember(item.key) { mutableStateOf(false) }
 
-    var watchedIt by remember(item.key) { mutableStateOf(false) }
-    var liked by remember(item.key) { mutableStateOf(false) }
-    var disliked by remember(item.key) { mutableStateOf(false) }
+    val tasteSnap by dev.asfakul.yumeiro.online.TasteProfileStore.state.collectAsState()
+    LaunchedEffect(Unit) { dev.asfakul.yumeiro.online.TasteProfileStore.init(appCtx) }
+    val watchedIt = item.key in tasteSnap.watched
+    val liked = item.key in tasteSnap.liked
+    val disliked = item.key in tasteSnap.disliked
     var expandedSynopsis by remember(item.key) { mutableStateOf(false) }
 
     val isThisSession = session?.detail?.url == item.url && session?.detail?.api == item.api
@@ -448,21 +450,21 @@ fun GoogleTvDetailScreen(
                             label = if (watchedIt) "Watched" else "Watched it?",
                             active = watchedIt,
                             activeTint = tintPill,
-                            onClick = { watchedIt = !watchedIt },
+                            onClick = { dev.asfakul.yumeiro.online.TasteProfileStore.toggleWatched(appCtx, item.key, item.name) },
                         )
                         DetailActionIcon(
                             icon = Icons.Outlined.ThumbUp,
                             label = "Like",
                             active = liked,
                             activeTint = tintPill,
-                            onClick = { liked = !liked; if (liked) disliked = false },
+                            onClick = { dev.asfakul.yumeiro.online.TasteProfileStore.toggleLike(appCtx, item.key, item.name) },
                         )
                         DetailActionIcon(
                             icon = Icons.Outlined.ThumbDown,
                             label = "Dislike",
                             active = disliked,
                             activeTint = tintPill,
-                            onClick = { disliked = !disliked; if (disliked) liked = false },
+                            onClick = { dev.asfakul.yumeiro.online.TasteProfileStore.toggleDislike(appCtx, item.key) },
                         )
                     }
                 }

@@ -76,7 +76,10 @@ import dev.asfakul.yumeiro.online.OnlineItem
 import dev.asfakul.yumeiro.online.OnlineRepository
 import dev.asfakul.yumeiro.online.OnlineRow
 import dev.asfakul.yumeiro.online.LocalCatalog
+import dev.asfakul.yumeiro.online.DiscoveryEngine
 import dev.asfakul.yumeiro.online.OnlineSession
+import dev.asfakul.yumeiro.online.TasteProfileStore
+import androidx.compose.material3.FilterChip
 import dev.asfakul.yumeiro.ui.theme.LocalMtPalette
 import dev.asfakul.yumeiro.ui.theme.TopScrollFeather
 import dev.asfakul.yumeiro.ui.theme.m3ExpressiveClickable
@@ -144,6 +147,7 @@ fun HomeScreen(
     onOpenSources: () -> Unit = onNavigateToSettings,
     onOpenOnline: () -> Unit = onOpenSources,
     onOpenSearch: () -> Unit = onOpenOnline,
+    onSearchTitle: (String) -> Unit = { onOpenSearch() },
     onOpenDetail: (OnlineItem) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -158,11 +162,40 @@ fun HomeScreen(
 
     var onlineRows by remember { mutableStateOf<List<OnlineRow>>(emptyList()) }
     var loadingFeed by remember { mutableStateOf(false) }
+    val taste by TasteProfileStore.state.collectAsState()
+    var selectedFilter by remember { mutableStateOf(DiscoveryEngine.HomeFilter.ALL) }
+    var filteredItems by remember { mutableStateOf<List<OnlineItem>>(emptyList()) }
+    var loadingFilter by remember { mutableStateOf(false) }
+    var becauseYouWatched by remember { mutableStateOf<List<OnlineItem>>(emptyList()) }
+    var publicDomainClassics by remember { mutableStateOf<List<OnlineItem>>(emptyList()) }
 
     LaunchedEffect(Unit) {
         OnlineBookmarks.ensureLoaded(appCtx)
         OnlineHistory.ensureLoaded(appCtx)
         ExtensionManager.ensureLoaded(appCtx)
+        TasteProfileStore.init(appCtx)
+        DiscoveryEngine.init(appCtx)
+        publicDomainClassics = DiscoveryEngine.fetchPublicDomainClassics()
+    }
+
+    LaunchedEffect(selectedFilter) {
+        if (selectedFilter == DiscoveryEngine.HomeFilter.ALL) {
+            filteredItems = emptyList()
+            loadingFilter = false
+        } else {
+            loadingFilter = true
+            filteredItems = DiscoveryEngine.fetchFilteredShelf(appCtx, selectedFilter)
+            loadingFilter = false
+        }
+    }
+
+    val seedTitle = remember(history, taste.likedTitles) {
+        taste.likedTitles.firstOrNull() ?: history.firstOrNull()?.name
+    }
+    LaunchedEffect(seedTitle) {
+        becauseYouWatched = if (!seedTitle.isNullOrBlank()) {
+            DiscoveryEngine.fetchBecauseYouWatched(appCtx, seedTitle)
+        } else emptyList()
     }
 
     LaunchedEffect(extSnap.installed.size) {
@@ -279,6 +312,46 @@ fun HomeScreen(
                 }
             }
 
+            // 1b. Trakt / TMDB / Cinemeta Genre & Language Filter Chips
+            item(key = "genre_lang_chips") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(DiscoveryEngine.HomeFilter.entries, key = { it.name }) { filter ->
+                        FilterChip(
+                            selected = selectedFilter == filter,
+                            onClick = { selectedFilter = filter },
+                            label = { Text(filter.label) },
+                        )
+                    }
+                }
+            }
+            if (selectedFilter != DiscoveryEngine.HomeFilter.ALL) {
+                item(key = "filtered_discovery_shelf") {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        GoogleTvShelfHeader(title = "${selectedFilter.label} Picks", onMore = onOpenSearch)
+                        if (loadingFilter && filteredItems.isEmpty()) {
+                            Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                            }
+                        } else if (filteredItems.isNotEmpty()) {
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                items(filteredItems.take(20), key = { "flt_${it.key}" }) { item ->
+                                    GoogleTvPosterCard(
+                                        item = item,
+                                        onClick = { onSearchTitle(item.name) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // 2. Continue watching shelf (online history)
             if (history.isNotEmpty()) {
                 item(key = "continue_online") {
@@ -344,8 +417,26 @@ fun HomeScreen(
                 }
             }
 
-            // 3. Google TV Top picks & extension shelves
+            // 2b. Because you watched... (Trakt / TMDB / Cinemeta)
+            if (becauseYouWatched.isNotEmpty() && !seedTitle.isNullOrBlank()) {
+                item(key = "because_you_watched") {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        GoogleTvShelfHeader(title = "Because you watched $seedTitle", onMore = onOpenSearch)
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            items(becauseYouWatched.take(15), key = { "byw_${it.key}" }) { item ->
+                                GoogleTvPosterCard(item = item, onClick = { onSearchTitle(item.name) })
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Google TV Top picks (ranked by Real Taste Profile) & extension shelves
             onlineRows.forEachIndexed { idx, row ->
+                val shelfItems = if (idx == 0) DiscoveryEngine.rankForUser(appCtx, row.items) else row.items
                 item(key = "shelf_${idx}_${row.api}_${row.title}") {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         GoogleTvShelfHeader(
@@ -356,7 +447,7 @@ fun HomeScreen(
                             contentPadding = PaddingValues(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            items(row.items.take(15), key = { "${idx}_${it.key}" }) { item ->
+                            items(shelfItems.take(15), key = { "${idx}_${it.key}" }) { item ->
                                 GoogleTvPosterCard(
                                     item = item,
                                     onClick = {
@@ -364,6 +455,23 @@ fun HomeScreen(
                                         onOpenDetail(item)
                                     },
                                 )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3b. Public Domain Movies / Internet Archive Classics
+            if (publicDomainClassics.isNotEmpty()) {
+                item(key = "public_domain_classics") {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        GoogleTvShelfHeader(title = "Public Domain Classics", onMore = onOpenSearch)
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            items(publicDomainClassics.take(15), key = { "pd_${it.key}" }) { item ->
+                                GoogleTvPosterCard(item = item, onClick = { onSearchTitle(item.name) })
                             }
                         }
                     }

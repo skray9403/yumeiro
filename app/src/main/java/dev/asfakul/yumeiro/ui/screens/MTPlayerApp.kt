@@ -18,10 +18,22 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -213,7 +225,8 @@ fun MTPlayerApp(viewModel: MainViewModel) {
                             onOpenLive = { pushSub("live_tv") },
                             onOpenSources = { pushSub("sources") },
                             onOpenOnline = { pushSub("online") },
-                            onOpenSearch = { pushSub(Screen.Search.route) },
+                            onOpenSearch = { pendingSearchQuery = ""; pushSub(Screen.Search.route) },
+                            onSearchTitle = { title -> pendingSearchQuery = title; pushSub(Screen.Search.route) },
                             onOpenDetail = { activeDetailItem = it },
                         )
                         Screen.Library.route -> YumeiroWatchlistScreen(
@@ -384,6 +397,71 @@ fun MTPlayerApp(viewModel: MainViewModel) {
                     onFatalError = { pos -> OnlineSession.failover(appCtx, pos, video.id) },
                     watchPage = { player -> PortraitPlayerWatchDeck(video = video, player = player) },
                 )
+            }
+        }
+
+        // Yumeiro v3.5 NectarLink Continuity & Watch-Together listener + incoming offer banner
+        val cinemaPrefs by dev.asfakul.yumeiro.player.CinemaPrefs.state.collectAsState()
+        val nectarState by dev.asfakul.yumeiro.stream.YumeiroNectarBridge.state.collectAsState()
+        LaunchedEffect(Unit) { dev.asfakul.yumeiro.player.CinemaPrefs.init(appCtx) }
+        LaunchedEffect(cinemaPrefs.nectarLinkEnabled) {
+            if (cinemaPrefs.nectarLinkEnabled) dev.asfakul.yumeiro.stream.YumeiroNectarBridge.start(appCtx)
+            else dev.asfakul.yumeiro.stream.YumeiroNectarBridge.stop()
+        }
+        nectarState.incomingOffer?.let { offer ->
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                tonalElevation = 6.dp,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (offer.watchTogether) "Watch Together · ${offer.senderName}" else "Continue from ${offer.senderName}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = offer.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { dev.asfakul.yumeiro.stream.YumeiroNectarBridge.dismissOffer() }) {
+                            Text("Dismiss")
+                        }
+                        Button(onClick = {
+                            dev.asfakul.yumeiro.stream.YumeiroNectarBridge.dismissOffer()
+                            if (offer.streamUrl.isNotBlank()) {
+                                viewModel.playVideo(
+                                    dev.asfakul.yumeiro.data.model.VideoItem(
+                                        id = "nectar_${offer.title.hashCode()}",
+                                        title = offer.title,
+                                        durationMs = 0L,
+                                        uri = offer.streamUrl,
+                                        playbackPositionMs = offer.positionMs,
+                                    ),
+                                    emptyList(),
+                                )
+                            } else {
+                                pendingSearchQuery = offer.title
+                                pushSub(Screen.Search.route)
+                            }
+                        }) { Text("Open") }
+                    }
+                }
             }
         }
 
