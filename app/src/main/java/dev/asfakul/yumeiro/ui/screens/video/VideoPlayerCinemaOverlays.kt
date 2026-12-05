@@ -355,7 +355,7 @@ fun CinemaSessionEffects(
             else -> "pause"
         }
         val title = OnlineSession.state.value?.title ?: videoTitle
-        DiscoveryEngine.scrobbleTrakt(action = action, title = title, progressPercent = pct)
+        DiscoveryEngine.scrobbleTrakt(context = appCtx, action = action, title = title, progressPercent = pct)
     }
 
     // 7. LAN Watch-Together Sync (broadcast local play/pause + apply remote peer events)

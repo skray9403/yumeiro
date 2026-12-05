@@ -146,7 +146,7 @@ fun DlnaCastSheet(
                                                 isPlaying = true,
                                                 watchTogether = false,
                                             )
-                                            Toast.makeText(context, if (ok) "Sent handoff to ${peer.displayName}" else "Handoff failed", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, if (ok.isSuccess) "Sent handoff to ${peer.displayName}" else "Handoff failed", Toast.LENGTH_SHORT).show()
                                         }
                                     }) { Text("Handoff") }
                                     TextButton(onClick = {
