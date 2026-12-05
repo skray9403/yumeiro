@@ -1420,7 +1420,7 @@ private fun VideoPlayerModalContent(
         if (!pipSupported || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return@LaunchedEffect
         val w = activeVideoFormat?.width?.takeIf { it > 0 } ?: video.width
         val h = activeVideoFormat?.height?.takeIf { it > 0 } ?: video.height
-        runCatching { act.setPictureInPictureParams(PipController.params(context, w, h, isPlaying, autoPipEnabled && isPlaying)) }
+        runCatching { act.setPictureInPictureParams(PipController.params(context, w, h, isPlaying, autoPipEnabled && isPlaying, hasNext = onNext != null)) }
         PipController.onUserLeaveHint = if (autoPipEnabled && isPlaying && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             { isControlsVisible = false; PipController.enter(act, w, h, true) }
         } else null
@@ -1434,6 +1434,7 @@ private fun VideoPlayerModalContent(
                     PipController.CONTROL_FORWARD -> seekPlayer(
                         dev.asfakul.yumeiro.player.SeekMath.forward(exoPlayer.currentPosition, 10_000L, dev.asfakul.yumeiro.player.SeekMath.known(exoPlayer.duration, durationMs)),
                     )
+                    PipController.CONTROL_NEXT -> onNext?.invoke()
                 }
             }
         }
@@ -2000,7 +2001,8 @@ private fun VideoPlayerModalContent(
                     seekPlayer(chrome.scrubTargetTimeMs)
                 },
                 onBrightnessDelta = { delta ->
-                    val newBrightness = (currentBrightness + delta).coerceIn(0.02f, 1.0f)
+                    val sens = dev.asfakul.yumeiro.player.CinemaPrefs.state.value.gestureSensitivity
+                    val newBrightness = (currentBrightness + delta * sens).coerceIn(0.02f, 1.0f)
                     currentBrightness = newBrightness
                     activity?.window?.attributes = activity?.window?.attributes?.apply {
                         screenBrightness = newBrightness
@@ -2013,7 +2015,8 @@ private fun VideoPlayerModalContent(
                         currentVolumeLevel = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
                         volumeAccumulator.begin(currentVolumeLevel, boostLevel)
                     }
-                    val newVol = volumeAccumulator.add(delta, currentVolumeLevel)
+                    val volSens = dev.asfakul.yumeiro.player.CinemaPrefs.state.value.gestureSensitivity
+                    val newVol = volumeAccumulator.add(delta * volSens, currentVolumeLevel)
                     if (newVol != currentVolumeLevel) {
                         currentVolumeLevel = newVol
                         runCatching { audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, newVol, 0) }
@@ -2163,11 +2166,20 @@ private fun VideoPlayerModalContent(
                 .heightIn(max = 220.dp)
         )
 
+        HdrAwareSubtitleOverlay(
+            exoPlayer = exoPlayer,
+            isHdr = isHdrFormat(activeVideoFormat),
+            hdrSdrClamp = dev.asfakul.yumeiro.player.CinemaPrefs.state.value.hdrSdrSubtitles,
+            subtitlesDisabled = isSubtitlesDisabled,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = if (docked) 14.dp else 44.dp),
+        )
+
         ScrubPreviewBubble(
             visible = chrome.isScrubHUDVisible,
             targetPositionMs = chrome.scrubTargetTimeMs,
             deltaMs = chrome.scrubDeltaMs,
             posterUrl = dev.asfakul.yumeiro.online.OnlineSession.state.value?.detail?.posterUrl,
+            videoUri = video.uri,
             modifier = Modifier.align(Alignment.Center),
         )
 
@@ -2292,6 +2304,13 @@ private fun VideoPlayerModalContent(
                     },
                     modifier = Modifier.align(Alignment.TopCenter),
                     compact = docked,
+                    onMinimizeToPip = {
+                        isControlsVisible = false
+                        val w = activeVideoFormat?.width?.takeIf { it > 0 } ?: video.width
+                        val h = activeVideoFormat?.height?.takeIf { it > 0 } ?: video.height
+                        val entered = activity?.let { PipController.enter(it, w, h, isPlaying) } == true
+                        if (!entered) onMinimize?.invoke()
+                    },
                     sleepLabel = sleepLabel,
                     onSleepTimerClick = { chrome.showSleepSheet = true },
                     enhanceLabel = enhanceLabel,

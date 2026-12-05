@@ -25,6 +25,7 @@ object PipController {
     const val CONTROL_PLAY_PAUSE = 1
     const val CONTROL_REWIND = 2
     const val CONTROL_FORWARD = 3
+    const val CONTROL_NEXT = 4
 
     /**
      * True while the activity is in system picture-in-picture. The in-app floating player reads it
@@ -40,7 +41,7 @@ object PipController {
         runCatching { context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) }.getOrDefault(false)
 
     @RequiresApi(Build.VERSION_CODES.O)
-    fun params(context: Context, width: Int, height: Int, playing: Boolean, autoEnter: Boolean, sourceHint: Rect? = null): PictureInPictureParams {
+    fun params(context: Context, width: Int, height: Int, playing: Boolean, autoEnter: Boolean, sourceHint: Rect? = null, hasNext: Boolean = false): PictureInPictureParams {
         val b = PictureInPictureParams.Builder()
         if (width > 0 && height > 0) {
             // Android limits PiP to ratios between 1:2.39 and 2.39:1.
@@ -48,7 +49,7 @@ object PipController {
             b.setAspectRatio(Rational((r * 1000).toInt(), 1000))
         } else b.setAspectRatio(Rational(16, 9))
         sourceHint?.let { b.setSourceRectHint(it) }
-        b.setActions(actions(context, playing))
+        b.setActions(actions(context, playing, hasNext))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             b.setAutoEnterEnabled(autoEnter)
             b.setSeamlessResizeEnabled(true)
@@ -111,11 +112,12 @@ object PipController {
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
-    private fun actions(context: Context, playing: Boolean): List<RemoteAction> = listOf(
+    private fun actions(context: Context, playing: Boolean, hasNext: Boolean = false): List<RemoteAction> = listOf(
         action(context, CONTROL_REWIND, android.R.drawable.ic_media_rew, "Rewind 10s"),
         if (playing) action(context, CONTROL_PLAY_PAUSE, android.R.drawable.ic_media_pause, "Pause")
         else action(context, CONTROL_PLAY_PAUSE, android.R.drawable.ic_media_play, "Play"),
-        action(context, CONTROL_FORWARD, android.R.drawable.ic_media_ff, "Forward 10s"),
+        if (hasNext) action(context, CONTROL_NEXT, android.R.drawable.ic_media_next, "Next")
+        else action(context, CONTROL_FORWARD, android.R.drawable.ic_media_ff, "Forward 10s"),
     )
 
     @RequiresApi(Build.VERSION_CODES.O)

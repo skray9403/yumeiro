@@ -70,6 +70,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.HighQuality
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -126,6 +127,8 @@ fun VideoPlayerTopBar(
     onQualityClick: () -> Unit = {},
     /** Docked watch-page player (small 16:9 box): slimmer bar, no subtitle line. */
     compact: Boolean = false,
+    /** Vertical/docked mode down-arrow: collapses the vertical player into a small floating window / PiP. */
+    onMinimizeToPip: (() -> Unit)? = null,
     /** R17: time left on the video sleep timer ("12:30", "End of this video"), or null when off. */
     sleepLabel: String? = null,
     onSleepTimerClick: () -> Unit = {},
@@ -165,6 +168,22 @@ fun VideoPlayerTopBar(
                 tint = Color.White,
                 modifier = Modifier.size(24.dp)
             )
+        }
+        if (compact && onMinimizeToPip != null) {
+            IconButton(
+                onClick = onMinimizeToPip,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .size(40.dp)
+                    .testTag("video_dock_pip_arrow"),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = "Move to small window / PiP",
+                    tint = Color.White,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
         }
 
         Spacer(modifier = Modifier.width(6.dp))

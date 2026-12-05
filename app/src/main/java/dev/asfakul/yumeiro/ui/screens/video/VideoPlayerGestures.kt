@@ -54,7 +54,10 @@ internal object DragRule {
         swipeDown: Boolean, swipeUp: Boolean,
         disableVolumeBrightness: Boolean = false,
     ): DragMode {
-        val centre = width > 0f && startX / width in 0.3f..0.7f
+        val ratio = if (width > 0f) startX / width else 0.5f
+        val isLeftZone = ratio < 0.32f
+        val isRightZone = ratio > 0.68f
+        val isMiddleZone = !isLeftZone && !isRightZone
         return when {
             // After a hold only a downward slide means something (→ PiP).
             held -> if (dy > 0f && abs(dy) >= abs(dx)) DragMode.HOLD_SWIPE_DOWN else DragMode.NONE
@@ -62,9 +65,10 @@ internal object DragRule {
             disableVolumeBrightness && dy < 0f && swipeUp -> DragMode.SWIPE_UP
             disableVolumeBrightness && dy > 0f && swipeDown -> DragMode.SWIPE_DOWN
             disableVolumeBrightness -> DragMode.NONE
-            centre && dy > 0f && swipeDown -> DragMode.SWIPE_DOWN
-            centre && dy < 0f && swipeUp -> DragMode.SWIPE_UP
-            startX < width / 2f -> DragMode.BRIGHTNESS
+            isMiddleZone && dy > 0f && swipeDown -> DragMode.SWIPE_DOWN
+            isMiddleZone && dy < 0f && swipeUp -> DragMode.SWIPE_UP
+            isMiddleZone -> DragMode.NONE
+            isLeftZone -> DragMode.BRIGHTNESS
             else -> DragMode.VOLUME
         }
     }

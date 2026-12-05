@@ -65,6 +65,9 @@ class MainActivity : androidx.appcompat.app.AppCompatActivity() {
                 val style = if (palette.isDark) SystemBarStyle.dark(Color.TRANSPARENT)
                 else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                    window.isNavigationBarContrastEnforced = false
+                }
             }
             MTPlayerTheme(palette = palette) {
                 val viewModel: MainViewModel = viewModel()

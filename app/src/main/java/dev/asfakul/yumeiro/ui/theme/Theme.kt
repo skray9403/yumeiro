@@ -75,19 +75,19 @@ private val BaseM3ExpressiveDarkScheme = darkColorScheme(
     onTertiary = Color(0xFF3E2845),
     tertiaryContainer = Color(0xFF563E5C),
     onTertiaryContainer = Color(0xFFF8D8FE),
-    background = Color(0xFF111318),
-    onBackground = Color(0xFFE2E2E9),
-    surface = Color(0xFF111318),
-    onSurface = Color(0xFFE2E2E9),
-    surfaceVariant = Color(0xFF43474E),
-    onSurfaceVariant = Color(0xFFC4C6CF),
-    surfaceContainerLowest = Color(0xFF0C0E13),
-    surfaceContainerLow = Color(0xFF191C20),
-    surfaceContainer = Color(0xFF1D2024),
-    surfaceContainerHigh = Color(0xFF282A2F),
-    surfaceContainerHighest = Color(0xFF33353A),
-    outline = Color(0xFF8E9099),
-    outlineVariant = Color(0xFF43474E),
+    background = Color(0xFF0D0F14),
+    onBackground = Color(0xFFF3F5FA),
+    surface = Color(0xFF0D0F14),
+    onSurface = Color(0xFFF3F5FA),
+    surfaceVariant = Color(0xFF3A3F4B),
+    onSurfaceVariant = Color(0xFFC6CCD8),
+    surfaceContainerLowest = Color(0xFF090B0F),
+    surfaceContainerLow = Color(0xFF171A22),
+    surfaceContainer = Color(0xFF1D212B),
+    surfaceContainerHigh = Color(0xFF272C38),
+    surfaceContainerHighest = Color(0xFF333948),
+    outline = Color(0xFF969CA8),
+    outlineVariant = Color(0xFF4B5263),
 )
 
 private fun ColorScheme.toPalette(isDark: Boolean) = MtPalette(
@@ -192,6 +192,7 @@ fun MTPlayerTheme(palette: MtPalette = rememberMtPalette(), content: @Composable
                 )
             }
             CompositionLocalProvider(
+                androidx.compose.material3.LocalContentColor provides effectiveScheme.onBackground,
                 androidx.compose.foundation.LocalIndication provides indication,
                 androidx.compose.material3.LocalRippleConfiguration provides rippleConfig,
                 content = content,

@@ -112,7 +112,32 @@ fun OnlineSubtitleDialog(
                 val extra = kotlinx.coroutines.coroutineScope {
                     sites.map { p -> async { runCatching { p.search(query, language, h) }.getOrDefault(emptyList()) } }.map { it.await() }
                 }
-                val all = listOf(main.getOrDefault(emptyList())) + extra
+                val imdbMatch = Regex("tt\\d{6,}").find(dev.asfakul.yumeiro.online.OnlineSession.state.value?.detail?.url.orEmpty())?.value
+                val osV3 = if (imdbMatch != null) {
+                    val ep = dev.asfakul.yumeiro.online.OnlineSession.state.value?.episode
+                    dev.asfakul.yumeiro.online.DiscoveryEngine.fetchOpenSubtitlesV3(
+                        imdbId = imdbMatch,
+                        isSeries = ep != null,
+                        season = ep?.season ?: 1,
+                        episode = ep?.episode ?: 1,
+                    ).mapIndexed { idx, s ->
+                        OnlineSubtitle(
+                            id = "osv3_$idx",
+                            fileName = "${s.language}.srt",
+                            language = s.language,
+                            languageCode = language,
+                            format = "srt",
+                            downloads = 0,
+                            release = "OpenSubtitles v3",
+                            movieName = query,
+                            hashMatch = false,
+                            downloadUrl = s.url,
+                            encoding = "UTF-8",
+                            provider = "OpenSubtitles v3",
+                        )
+                    }
+                } else emptyList()
+                val all = listOf(main.getOrDefault(emptyList())) + extra + listOf(osV3)
                 if (all.all { it.isEmpty() }) main.getOrThrow()
                 val merged = mutableListOf<OnlineSubtitle>()
                 for (i in 0 until (all.maxOfOrNull { it.size } ?: 0)) all.forEach { l -> l.getOrNull(i)?.let(merged::add) }

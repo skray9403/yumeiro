@@ -36,6 +36,7 @@ object CinemaPrefs {
         val batteryThermalGuard: Boolean = true,
         val nectarLinkEnabled: Boolean = true,
         val subtitleDelayMs: Long = 0L,
+        val gestureSensitivity: Float = 1.0f,
     )
 
     private val _state = MutableStateFlow(State())
@@ -54,6 +55,7 @@ object CinemaPrefs {
             batteryThermalGuard = p.getBoolean("battery_thermal_guard", true),
             nectarLinkEnabled = p.getBoolean("nectar_link", true),
             subtitleDelayMs = 0L,
+            gestureSensitivity = p.getFloat("gesture_sens", 1.0f),
         )
         loaded = true
     }
@@ -69,6 +71,7 @@ object CinemaPrefs {
             .putBoolean("hdr_sdr_subs", next.hdrSdrSubtitles)
             .putBoolean("battery_thermal_guard", next.batteryThermalGuard)
             .putBoolean("nectar_link", next.nectarLinkEnabled)
+            .putFloat("gesture_sens", next.gestureSensitivity)
             .apply()
     }
 

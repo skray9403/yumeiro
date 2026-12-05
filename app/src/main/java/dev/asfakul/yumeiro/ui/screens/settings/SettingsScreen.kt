@@ -22,6 +22,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -365,8 +367,8 @@ private fun SettingsHome(
     val pillBg = if (palette.isDark) Color(0xFF1C1F26) else Color(0xFFFFFFFF)
     val pillBorder = Color.Transparent
 
-    // Solid warm-neutral M3 canvas so pure-white grouped cards stand out cleanly with zero borders
-    val pageBg = if (palette.isDark) Color(0xFF111318) else Color(0xFFF2F1EC)
+    val pageBg = if (palette.isDark) Color(0xFF0D0F14) else Color(0xFFF2F1EC)
+    val navBarBottom = androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val listState = rememberLazyListState()
     val scrolled by remember {
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 14 }
@@ -378,9 +380,8 @@ private fun SettingsHome(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .navigationBarsPadding()
             .testTag("settings_screen_root"),
-        contentPadding = PaddingValues(start = 15.dp, end = 15.dp, top = 12.dp, bottom = 112.dp),
+        contentPadding = PaddingValues(start = 15.dp, end = 15.dp, top = 12.dp, bottom = 116.dp + navBarBottom),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         item(key = "gset_header") {
@@ -404,7 +405,12 @@ private fun SettingsHome(
                         }
                     }
                     Column {
-                        Text("Settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                        Text(
+                            "Settings",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
                         Text(
                             "Profile, sources, Live TV & ${activeMotion.label}",
                             style = MaterialTheme.typography.bodySmall,
@@ -420,7 +426,12 @@ private fun SettingsHome(
                                                 .clickable { searchOpen = !searchOpen; if (!searchOpen) query = "" },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(if (searchOpen) Icons.Default.Close else Icons.Default.Search, contentDescription = "Search settings", modifier = Modifier.size(20.dp))
+                    Icon(
+                        if (searchOpen) Icons.Default.Close else Icons.Default.Search,
+                        contentDescription = "Search settings",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
         }
@@ -518,10 +529,11 @@ private fun SettingsCategoryPage(
         },
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+        val catNavBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().navigationBarsPadding(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp + catNavBarBottom),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (category) {
@@ -806,6 +818,16 @@ private fun SettingsCategoryPage(
                                             selected = c.doubleTapSeekSec == sec,
                                             onClick = { dev.asfakul.yumeiro.player.CinemaPrefs.update(appCtx) { it.copy(doubleTapSeekSec = sec) } },
                                             label = { Text("${sec}s") },
+                                        )
+                                    }
+                                }
+                                Text("Fullscreen brightness/volume gesture curve", style = MaterialTheme.typography.labelLarge)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf("Precision" to 0.65f, "Balanced" to 1.0f, "Fast" to 1.4f).forEach { (lbl, mult) ->
+                                        androidx.compose.material3.FilterChip(
+                                            selected = kotlin.math.abs(c.gestureSensitivity - mult) < 0.05f,
+                                            onClick = { dev.asfakul.yumeiro.player.CinemaPrefs.update(appCtx) { it.copy(gestureSensitivity = mult) } },
+                                            label = { Text(lbl) },
                                         )
                                     }
                                 }

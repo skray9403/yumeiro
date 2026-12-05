@@ -69,9 +69,10 @@ fun YumeiroFloatingDock(
     val palette = LocalMtPalette.current
     val motion by ThemeSettings.motion.collectAsState()
 
-    // 100% opaque solid Material 3 dock surface (zero glassy alpha, zero border stroke)
-    val dockBg = if (palette.isDark) Color(0xFF1E2129) else Color(0xFFFFFFFF)
-    val fabIconColor = MaterialTheme.colorScheme.onSurface
+    // High-contrast elevated Material 3 dock surface with crisp separation from dark backgrounds
+    val dockBg = if (palette.isDark) Color(0xFF282D3B) else Color(0xFFFFFFFF)
+    val dockBorder = if (palette.isDark) BorderStroke(1.dp, Color(0x33FFFFFF)) else BorderStroke(0.75.dp, Color(0x18000000))
+    val fabIconColor = if (palette.isDark) Color(0xFFF3F5FA) else MaterialTheme.colorScheme.onSurface
 
     Box(
         modifier = modifier
@@ -91,7 +92,8 @@ fun YumeiroFloatingDock(
                     .testTag("yumeiro_floating_dock"),
                 shape = RoundedCornerShape(999.dp),
                 color = dockBg,
-                shadowElevation = if (palette.isDark) 10.dp else 6.dp,
+                border = dockBorder,
+                shadowElevation = if (palette.isDark) 14.dp else 8.dp,
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
@@ -133,7 +135,8 @@ fun YumeiroFloatingDock(
                     .testTag("dock_search_fab"),
                 shape = CircleShape,
                 color = dockBg,
-                shadowElevation = if (palette.isDark) 10.dp else 6.dp,
+                border = dockBorder,
+                shadowElevation = if (palette.isDark) 14.dp else 8.dp,
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(

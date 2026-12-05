@@ -54,7 +54,18 @@ import androidx.media3.common.Format
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.style.TextAlign
+import androidx.media3.common.Tracks
+import androidx.media3.common.text.CueGroup
 import coil.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import dev.asfakul.yumeiro.online.DiscoveryEngine
 import dev.asfakul.yumeiro.online.OnlineSession
 import dev.asfakul.yumeiro.online.TasteProfileStore
@@ -131,8 +142,29 @@ fun ScrubPreviewBubble(
     targetPositionMs: Long,
     deltaMs: Long,
     posterUrl: String?,
+    videoUri: String = "",
     modifier: Modifier = Modifier,
 ) {
+    var frameBmp by remember(videoUri) { mutableStateOf<Bitmap?>(null) }
+    val bucketSec = (targetPositionMs / 2000L) * 2L
+    LaunchedEffect(visible, videoUri, bucketSec) {
+        if (!visible || videoUri.isBlank() || videoUri.contains(".m3u8", true) || videoUri.contains(".mpd", true)) return@LaunchedEffect
+        delay(180L)
+        val bmp = withContext(Dispatchers.IO) {
+            val r = MediaMetadataRetriever()
+            runCatching {
+                if (videoUri.startsWith("http://") || videoUri.startsWith("https://")) {
+                    r.setDataSource(videoUri, emptyMap())
+                } else {
+                    r.setDataSource(videoUri.removePrefix("file://"))
+                }
+                val raw = r.getFrameAtTime(targetPositionMs.coerceAtLeast(0L) * 1000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                raw?.let { Bitmap.createScaledBitmap(it, 248, 140, true) }
+            }.getOrNull().also { runCatching { r.release() } }
+        }
+        if (bmp != null) frameBmp = bmp
+    }
+
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(),
@@ -157,7 +189,15 @@ fun ScrubPreviewBubble(
                         .background(Color(0xFF1F2330)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (!posterUrl.isNullOrBlank()) {
+                    val liveFrame = frameBmp
+                    if (liveFrame != null) {
+                        Image(
+                            bitmap = liveFrame.asImageBitmap(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.matchParentSize(),
+                        )
+                    } else if (!posterUrl.isNullOrBlank()) {
                         AsyncImage(
                             model = posterUrl,
                             contentDescription = null,
@@ -330,15 +370,45 @@ fun CinemaSessionEffects(
         }
     }
 
-    // 5. Series Track Memory: restore preferred speed when opening a show, persist changes
+    // 5. Series Track Memory: restore preferred speed, audio language & subtitle language per show
     val seriesKey = remember(videoTitle) {
         OnlineSession.state.value?.detail?.url ?: videoTitle.substringBefore(" - S").substringBefore(" S0").trim()
     }
     LaunchedEffect(videoId) {
-        val savedSpeed = TasteProfileStore.seriesPref(appCtx, seriesKey)?.speed
+        val pref = TasteProfileStore.seriesPref(appCtx, seriesKey)
+        val savedSpeed = pref?.speed
         if (savedSpeed != null && abs(savedSpeed - currentSpeed) > 0.05f && savedSpeed in 0.5f..2.5f) {
             onApplySpeed(savedSpeed)
         }
+        if (pref != null && (!pref.audioLang.isNullOrBlank() || !pref.subtitleLang.isNullOrBlank())) {
+            val b = exoPlayer.trackSelectionParameters.buildUpon()
+            pref.audioLang?.takeIf { it.isNotBlank() }?.let { b.setPreferredAudioLanguage(it) }
+            pref.subtitleLang?.takeIf { it.isNotBlank() }?.let { b.setPreferredTextLanguage(it) }
+            exoPlayer.trackSelectionParameters = b.build()
+        }
+    }
+    DisposableEffect(exoPlayer, seriesKey) {
+        val listener = object : Player.Listener {
+            override fun onTracksChanged(tracks: Tracks) {
+                if (seriesKey.isBlank()) return
+                var audioLang: String? = null
+                var subLang: String? = null
+                for (g in tracks.groups) {
+                    if (!g.isSelected) continue
+                    for (i in 0 until g.length) {
+                        if (!g.isTrackSelected(i)) continue
+                        val lang = g.getTrackFormat(i).language?.takeIf { it.isNotBlank() && it != "und" }
+                        if (g.type == C.TRACK_TYPE_AUDIO && lang != null) audioLang = lang
+                        if (g.type == C.TRACK_TYPE_TEXT && lang != null) subLang = lang
+                    }
+                }
+                if (audioLang != null || subLang != null) {
+                    TasteProfileStore.saveSeriesPref(appCtx, seriesKey, audioLang = audioLang, subtitleLang = subLang)
+                }
+            }
+        }
+        exoPlayer.addListener(listener)
+        onDispose { exoPlayer.removeListener(listener) }
     }
     LaunchedEffect(currentSpeed) {
         if (seriesKey.isNotBlank()) {
@@ -377,6 +447,50 @@ fun CinemaSessionEffects(
         }
         if (ev.isPlaying && !exoPlayer.isPlaying) exoPlayer.play()
         if (!ev.isPlaying && exoPlayer.isPlaying) exoPlayer.pause()
+    }
+}
+
+/**
+ * Live HDR-aware subtitle overlay rendered directly over PlayerSurface.
+ * Automatically clamps white captions to soft off-white (#D8E0E0E0) during HDR10/HLG/DV playback.
+ */
+@Composable
+fun HdrAwareSubtitleOverlay(
+    exoPlayer: ExoPlayer,
+    isHdr: Boolean,
+    hdrSdrClamp: Boolean,
+    subtitlesDisabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    var cueText by remember(exoPlayer) { mutableStateOf("") }
+    DisposableEffect(exoPlayer) {
+        val listener = object : Player.Listener {
+            override fun onCues(cueGroup: CueGroup) {
+                cueText = cueGroup.cues.mapNotNull { it.text?.toString()?.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
+            }
+        }
+        exoPlayer.addListener(listener)
+        onDispose { exoPlayer.removeListener(listener) }
+    }
+    if (subtitlesDisabled || cueText.isBlank()) return
+    val textColor = if (isHdr && hdrSdrClamp) Color(0xD8E0E0E0) else Color.White
+    Box(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = Color.Black.copy(alpha = 0.62f),
+        ) {
+            Text(
+                text = cueText,
+                color = textColor,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+            )
+        }
     }
 }
 
