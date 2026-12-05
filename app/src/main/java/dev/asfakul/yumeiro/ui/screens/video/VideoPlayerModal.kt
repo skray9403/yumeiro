@@ -1157,14 +1157,17 @@ private fun VideoPlayerModalContent(
         dev.asfakul.yumeiro.online.download.DownloaderPrefs.init(context.applicationContext)
         if (aotEnabledPref) {
             val req = dev.asfakul.yumeiro.stream.StreamRepository.requestFor(video.uri)
-            dev.asfakul.yumeiro.stream.AotStreamEngine.start(context.applicationContext, video.uri, req?.requestHeaders().orEmpty())
+            dev.asfakul.yumeiro.stream.AotStreamEngine.start(context.applicationContext, video.uri, req?.requestHeaders().orEmpty(), title = video.title)
+            dev.asfakul.yumeiro.stream.AotStreamEngine.setBackgroundMode(context.applicationContext, false)
         } else {
             dev.asfakul.yumeiro.stream.AotStreamEngine.stop()
         }
     }
     DisposableEffect(activity) {
         onDispose {
-            dev.asfakul.yumeiro.stream.AotStreamEngine.stop()
+            if (dev.asfakul.yumeiro.stream.AotStreamEngine.state.value.active) {
+                dev.asfakul.yumeiro.stream.AotStreamEngine.setBackgroundMode(context.applicationContext, true)
+            }
             if (activity != null) {
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                     activity.window.colorMode = android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT

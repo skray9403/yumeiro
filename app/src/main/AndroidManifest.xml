@@ -195,6 +195,12 @@
         </activity>
 
         <!-- Background playback for videos (wraps the on-screen player). -->
+        <!-- Ahead-of-Time (AOT) background stream prefetch with progress notification & Pause/Cancel. -->
+        <service
+            android:name=".stream.AotDownloadService"
+            android:foregroundServiceType="dataSync"
+            android:exported="false" />
+
         <service
             android:name=".service.VideoPlaybackService"
             android:foregroundServiceType="mediaPlayback"

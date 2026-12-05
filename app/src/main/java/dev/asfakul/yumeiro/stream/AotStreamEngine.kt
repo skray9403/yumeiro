@@ -45,6 +45,8 @@ object AotStreamEngine {
     data class State(
         val active: Boolean = false,
         val paused: Boolean = false,
+        val backgroundMode: Boolean = false,
+        val title: String = "",
         val url: String = "",
         val cachedBytes: Long = 0L,
         val totalBytes: Long = 0L,
@@ -65,6 +67,8 @@ object AotStreamEngine {
     @Volatile private var pausedFlag: Boolean = false
     @Volatile private var activeWriter: CacheWriter? = null
     @Volatile private var estimatedPlayheadByte: Long = 0L
+    @Volatile private var backgroundFlag: Boolean = false
+    @Volatile private var appContextRef: Context? = null
 
     private val httpClient by lazy {
         OkHttpClient.Builder()
@@ -112,7 +116,8 @@ object AotStreamEngine {
         }
     }.getOrDefault(-1L)
 
-    fun start(context: Context, url: String, headers: Map<String, String> = emptyMap()) {
+    fun start(context: Context, url: String, headers: Map<String, String> = emptyMap(), title: String = "") {
+        appContextRef = context.applicationContext
         if (!url.startsWith("http://") && !url.startsWith("https://")) return
         val lower = url.lowercase()
         if (lower.contains(".m3u8") || lower.contains(".mpd") || lower.contains("playlist")) {
@@ -127,13 +132,17 @@ object AotStreamEngine {
         val cache = StreamCache.get(context.applicationContext) ?: return
         pausedFlag = false
         estimatedPlayheadByte = 0L
+        backgroundFlag = false
         _state.value = State(
             active = true,
             paused = false,
+            backgroundMode = false,
+            title = title,
             url = url,
             percent = 0,
             lastProgressAtMs = System.currentTimeMillis(),
         )
+        AotDownloadService.ensureRunning(context.applicationContext)
 
         job = scope.launch {
             try {
@@ -153,7 +162,7 @@ object AotStreamEngine {
 
                 var offset = 0L
                 while (isActive) {
-                    while (isActive && (pausedFlag || playerBufferedAheadMs < 6_000L || dev.asfakul.yumeiro.player.CinemaPrefs.shouldThrottleForBatteryOrHeat(context))) {
+                    while (isActive && (pausedFlag || (!backgroundFlag && playerBufferedAheadMs < 6_000L) || dev.asfakul.yumeiro.player.CinemaPrefs.shouldThrottleForBatteryOrHeat(context))) {
                         delay(350L)
                     }
                     if (!isActive) break
@@ -165,7 +174,7 @@ object AotStreamEngine {
                     }
 
                     // Sliding window cap: don't download >320 MB ahead of playhead (protects 1 GB LRU cache from evicting playhead)
-                    while (isActive && !pausedFlag && (offset - estimatedPlayheadByte) >= AHEAD_WINDOW_BYTES) {
+                    while (isActive && !pausedFlag && !backgroundFlag && (offset - estimatedPlayheadByte) >= AHEAD_WINDOW_BYTES) {
                         delay(500L)
                     }
                     if (!isActive) break
@@ -239,17 +248,28 @@ object AotStreamEngine {
         _state.value = _state.value.copy(paused = false, lastProgressAtMs = System.currentTimeMillis())
     }
 
+    fun setBackgroundMode(context: Context, enabled: Boolean) {
+        appContextRef = context.applicationContext
+        backgroundFlag = enabled
+        if (_state.value.active) {
+            _state.value = _state.value.copy(backgroundMode = enabled)
+            if (enabled) AotDownloadService.ensureRunning(context.applicationContext)
+        }
+    }
+
     fun togglePause() {
         if (_state.value.paused) resume() else pause()
     }
 
     fun stop() {
         pausedFlag = false
+        backgroundFlag = false
         estimatedPlayheadByte = 0L
         runCatching { activeWriter?.cancel() }
         activeWriter = null
         job?.cancel()
         job = null
         _state.value = State()
+        appContextRef?.let { AotDownloadService.stopService(it) }
     }
 }

@@ -25,9 +25,20 @@ object LetterboxdSync {
     private const val KEY_USER = "username"
     private const val KEY_LAST_SYNC = "last_sync_ms"
     private const val KEY_LAST_COUNT = "last_count"
+    private const val KEY_ACCOUNTS = "accounts_json"
+
+    data class AccountEntry(
+        val id: String,
+        val label: String,
+        val target: String,
+        val isPrivateCsv: Boolean = false,
+        val lastSyncMs: Long = 0L,
+        val filmCount: Int = 0,
+    )
 
     data class State(
         val username: String = "",
+        val accounts: List<AccountEntry> = emptyList(),
         val syncing: Boolean = false,
         val lastSyncMs: Long = 0L,
         val lastCount: Int = 0,
@@ -66,15 +77,103 @@ object LetterboxdSync {
     private val IMG_ALT_RX = Regex("""<img[^>]*alt="([^"]+)"""")
     private val IMG_SRC_RX = Regex("""<img[^>]*\b(?:data-src|src)="(https://[^"]+\.(?:jpg|jpeg|png|webp)[^"]*)"""")
 
+    private fun parseAccounts(raw: String?): List<AccountEntry> = runCatching {
+        if (raw.isNullOrBlank()) return@runCatching emptyList()
+        val arr = org.json.JSONArray(raw)
+        buildList {
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val id = o.optString("id").ifBlank { continue }
+                add(
+                    AccountEntry(
+                        id = id,
+                        label = o.optString("label").ifBlank { id },
+                        target = o.optString("target"),
+                        isPrivateCsv = o.optBoolean("csv", false),
+                        lastSyncMs = o.optLong("ts", 0L),
+                        filmCount = o.optInt("count", 0),
+                    ),
+                )
+            }
+        }
+    }.getOrDefault(emptyList())
+
+    private fun saveAccounts(context: Context, list: List<AccountEntry>, latestUser: String, now: Long, totalCount: Int) {
+        val arr = org.json.JSONArray()
+        list.forEach { a ->
+            arr.put(
+                org.json.JSONObject()
+                    .put("id", a.id)
+                    .put("label", a.label)
+                    .put("target", a.target)
+                    .put("csv", a.isPrivateCsv)
+                    .put("ts", a.lastSyncMs)
+                    .put("count", a.filmCount),
+            )
+        }
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_ACCOUNTS, arr.toString())
+            .putString(KEY_USER, latestUser)
+            .putLong(KEY_LAST_SYNC, now)
+            .putInt(KEY_LAST_COUNT, totalCount)
+            .apply()
+    }
+
     fun init(context: Context) {
         if (initialized) return
         initialized = true
         val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val savedUser = p.getString(KEY_USER, "").orEmpty()
+        val savedTs = p.getLong(KEY_LAST_SYNC, 0L)
+        val savedCount = p.getInt(KEY_LAST_COUNT, 0)
+        var accounts = parseAccounts(p.getString(KEY_ACCOUNTS, null))
+        if (accounts.isEmpty() && savedUser.isNotBlank()) {
+            accounts = listOf(
+                AccountEntry(
+                    id = savedUser.lowercase().trim(),
+                    label = savedUser,
+                    target = savedUser,
+                    isPrivateCsv = false,
+                    lastSyncMs = savedTs,
+                    filmCount = savedCount,
+                ),
+            )
+        }
         _state.value = State(
-            username = p.getString(KEY_USER, "").orEmpty(),
-            lastSyncMs = p.getLong(KEY_LAST_SYNC, 0L),
-            lastCount = p.getInt(KEY_LAST_COUNT, 0),
+            username = savedUser,
+            accounts = accounts,
+            lastSyncMs = savedTs,
+            lastCount = accounts.sumOf { it.filmCount }.takeIf { it > 0 } ?: savedCount,
         )
+    }
+
+    fun removeAccount(context: Context, id: String) {
+        val appCtx = context.applicationContext
+        init(appCtx)
+        val next = _state.value.accounts.filterNot { it.id == id }
+        val total = next.sumOf { it.filmCount }
+        val latest = next.lastOrNull()?.label.orEmpty()
+        saveAccounts(appCtx, next, latest, System.currentTimeMillis(), total)
+        _state.value = _state.value.copy(
+            username = latest,
+            accounts = next,
+            lastCount = total,
+            error = null,
+        )
+    }
+
+    suspend fun syncAll(context: Context): Result<Int> {
+        val appCtx = context.applicationContext
+        init(appCtx)
+        val targets = _state.value.accounts.filter { !it.isPrivateCsv && it.target.isNotBlank() }
+        if (targets.isEmpty()) return Result.failure(IllegalStateException("No Letterboxd accounts or list URLs saved yet"))
+        var total = 0
+        var lastErr: Throwable? = null
+        for (acc in targets) {
+            val r = sync(appCtx, acc.target, customLabel = acc.label)
+            r.onSuccess { total += it }.onFailure { lastErr = it }
+        }
+        return if (total > 0 || lastErr == null) Result.success(total) else Result.failure(lastErr!!)
     }
 
     /** Headless WebView fetch so real Chromium TLS/JS passes Cloudflare on Letterboxd. */
@@ -152,12 +251,26 @@ object LetterboxdSync {
                 }
                 if (count == 0) error("No films found in CSV")
                 val now = System.currentTimeMillis()
-                appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                    .putString(KEY_USER, listLabel)
-                    .putLong(KEY_LAST_SYNC, now)
-                    .putInt(KEY_LAST_COUNT, count)
-                    .apply()
-                _state.value = State(username = listLabel, syncing = false, lastSyncMs = now, lastCount = count, error = null)
+                val label = listLabel.trim().ifBlank { "Private List" }
+                val entryId = "csv:" + label.lowercase().replace(Regex("[^a-z0-9]+"), "_")
+                val updated = _state.value.accounts.filterNot { it.id == entryId } + AccountEntry(
+                    id = entryId,
+                    label = label,
+                    target = label,
+                    isPrivateCsv = true,
+                    lastSyncMs = now,
+                    filmCount = count,
+                )
+                val total = updated.sumOf { it.filmCount }
+                saveAccounts(appCtx, updated, _state.value.username.ifBlank { label }, now, total)
+                _state.value = State(
+                    username = _state.value.username.ifBlank { label },
+                    accounts = updated,
+                    syncing = false,
+                    lastSyncMs = now,
+                    lastCount = total,
+                    error = null,
+                )
                 count
             }.onFailure { err ->
                 _state.value = _state.value.copy(syncing = false, error = err.message ?: "CSV import failed")
@@ -234,7 +347,7 @@ object LetterboxdSync {
         return out.values.toList()
     }
 
-    suspend fun sync(context: Context, usernameRaw: String): Result<Int> {
+    suspend fun sync(context: Context, usernameRaw: String, customLabel: String? = null): Result<Int> {
         val appCtx = context.applicationContext
         init(appCtx)
         val cleanedInput = usernameRaw.trim()
@@ -289,16 +402,25 @@ object LetterboxdSync {
                     OnlineBookmarks.save(appCtx, item, OnlineBookmarks.Status.PLAN)
                 }
                 val now = System.currentTimeMillis()
-                appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                    .putString(KEY_USER, username)
-                    .putLong(KEY_LAST_SYNC, now)
-                    .putInt(KEY_LAST_COUNT, films.size)
-                    .apply()
+                val label = customLabel?.trim()?.takeIf { it.isNotBlank() }
+                    ?: if (isCustomListUrl) cleanedInput.trimEnd('/').substringAfterLast('/').replace('-', ' ').replaceFirstChar { it.uppercase() } else "@$username"
+                val entryId = username.lowercase().trim()
+                val updated = _state.value.accounts.filterNot { it.id == entryId } + AccountEntry(
+                    id = entryId,
+                    label = label,
+                    target = cleanedInput,
+                    isPrivateCsv = false,
+                    lastSyncMs = now,
+                    filmCount = films.size,
+                )
+                val total = updated.sumOf { it.filmCount }
+                saveAccounts(appCtx, updated, username, now, total)
                 _state.value = State(
                     username = username,
+                    accounts = updated,
                     syncing = false,
                     lastSyncMs = now,
-                    lastCount = films.size,
+                    lastCount = total,
                     error = null,
                 )
                 films.size

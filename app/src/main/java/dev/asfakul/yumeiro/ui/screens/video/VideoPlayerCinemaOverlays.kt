@@ -501,3 +501,91 @@ private fun formatScrubTime(ms: Long): String {
     val s = totalSec % 60L
     return if (h > 0L) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
 }
+
+
+/**
+ * Compact in-app progress bar shown when the video is closed while AOT continues
+ * downloading in the background, with direct Pause/Resume and Cancel buttons.
+ */
+@Composable
+fun AotBackgroundProgressBanner(modifier: Modifier = Modifier) {
+    val s by AotStreamEngine.state.collectAsState()
+    if (!s.active || !s.backgroundMode) return
+    val totalMb = if (s.totalBytes > 0L) (s.totalBytes / (1024L * 1024L)).toInt() else 0
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0xFF1F2430),
+        shadowElevation = 8.dp,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = (if (s.paused) "AOT Paused · " else "AOT Downloading · ") + s.title.ifBlank { "Video" },
+                        color = Color(0xFFF3F5FA),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = if (totalMb > 0) "${s.cachedMb} / $totalMb MB (${s.percent}%)" else "${s.cachedMb} MB cached",
+                        color = Color(0xFFC6CCD8),
+                        fontSize = 11.sp,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Color(0xFF333B4F),
+                        modifier = Modifier.clickable { AotStreamEngine.togglePause() },
+                    ) {
+                        Text(
+                            text = if (s.paused) "Resume" else "Pause",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Color(0xFF4A252B),
+                        modifier = Modifier.clickable { AotStreamEngine.stop() },
+                    ) {
+                        Text(
+                            text = "Cancel",
+                            color = Color(0xFFFFB4B4),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        )
+                    }
+                }
+            }
+            if (s.totalBytes > 0L) {
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { (s.percent / 100f).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(999.dp)),
+                    color = Color(0xFF7CB4FF),
+                    trackColor = Color(0xFF333948),
+                )
+            } else {
+                androidx.compose.material3.LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(999.dp)),
+                    color = Color(0xFF7CB4FF),
+                    trackColor = Color(0xFF333948),
+                )
+            }
+        }
+    }
+}

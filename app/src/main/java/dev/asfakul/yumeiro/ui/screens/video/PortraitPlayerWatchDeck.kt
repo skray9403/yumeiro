@@ -255,7 +255,7 @@ fun ColumnScope.PortraitPlayerWatchDeck(
                     } else {
                         DownloaderPrefs.setAotEnabled(appCtx, true)
                         val req = StreamRepository.requestFor(video.uri)
-                        dev.asfakul.yumeiro.stream.AotStreamEngine.start(appCtx, currentLink?.url ?: video.uri, currentLink?.headers ?: req?.requestHeaders().orEmpty())
+                        dev.asfakul.yumeiro.stream.AotStreamEngine.start(appCtx, currentLink?.url ?: video.uri, currentLink?.headers ?: req?.requestHeaders().orEmpty(), title = detail?.name ?: video.title)
                         Toast.makeText(context, "AOT streaming started", Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -281,6 +281,47 @@ fun ColumnScope.PortraitPlayerWatchDeck(
                     modifier = Modifier.weight(0.8f),
                 ) {
                     showCastDialog = true
+                }
+                DeckActionButton(
+                    icon = Icons.Filled.PlayArrow,
+                    label = "VLC / Ext",
+                    cardBg = cardBg,
+                    borderColor = borderColor,
+                    primaryText = primaryText,
+                    modifier = Modifier.weight(0.85f),
+                ) {
+                    val uriStr = currentLink?.url ?: video.uri
+                    val req = StreamRepository.requestFor(video.uri)
+                    val headers = currentLink?.headers?.takeIf { it.isNotEmpty() } ?: req?.requestHeaders().orEmpty()
+                    val subs = req?.subtitles?.map { dev.asfakul.yumeiro.player.ExternalPlayers.Sub(it.url, it.label) }.orEmpty()
+                    val installed = dev.asfakul.yumeiro.player.ExternalPlayers.installed(context)
+                    val prefPkg = dev.asfakul.yumeiro.player.VideoPrefs.externalApp.value
+                    val chosen = dev.asfakul.yumeiro.player.ExternalPlayers.App.entries.firstOrNull { it.pkg == prefPkg && installed.contains(it) }
+                        ?: installed.firstOrNull { it == dev.asfakul.yumeiro.player.ExternalPlayers.App.VLC }
+                        ?: installed.firstOrNull()
+                    val extras = dev.asfakul.yumeiro.player.ExternalPlayers.extras(
+                        chosen,
+                        detail?.name ?: video.title,
+                        player.positionMs().coerceAtLeast(0L),
+                        headers,
+                        subs,
+                        null,
+                    )
+                    val intent = dev.asfakul.yumeiro.player.ExternalPlayers.toIntent(
+                        chosen,
+                        android.net.Uri.parse(uriStr),
+                        "video/*",
+                        extras,
+                        customPkg = chosen?.pkg ?: "",
+                    )
+                    val launched = dev.asfakul.yumeiro.player.ExternalPlayerHost.launch(
+                        context,
+                        intent,
+                        if (chosen == null) "Open in external player (VLC)" else null,
+                    ) { }
+                    if (!launched) {
+                        Toast.makeText(context, "Install VLC or another external video player", Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
             if (showCastDialog) {

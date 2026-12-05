@@ -725,42 +725,95 @@ private fun SettingsCategoryPage(
                         val appCtx = context.applicationContext
                         val scope = rememberCoroutineScope()
                         val lbState by dev.asfakul.yumeiro.online.LetterboxdSync.state.collectAsState()
-                        var lbUser by remember(lbState.username) { mutableStateOf(lbState.username) }
+                        var lbUser by remember { mutableStateOf("") }
                         var lbListUrl by remember { mutableStateOf("") }
+                        var lbListName by remember { mutableStateOf("") }
                         val csvPicker = androidx.activity.compose.rememberLauncherForActivityResult(
                             contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
                         ) { uri ->
                             if (uri != null) {
                                 scope.launch {
                                     val text = appCtx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty()
-                                    if (text.isNotBlank()) dev.asfakul.yumeiro.online.LetterboxdSync.importCsv(appCtx, text)
+                                    if (text.isNotBlank()) {
+                                        dev.asfakul.yumeiro.online.LetterboxdSync.importCsv(
+                                            appCtx,
+                                            text,
+                                            listLabel = lbListName.trim().ifBlank { "Private List" },
+                                        )
+                                        lbListName = ""
+                                    }
                                 }
                             }
                         }
                         LaunchedEffect(Unit) { dev.asfakul.yumeiro.online.LetterboxdSync.init(appCtx) }
                         SettingsCard {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Letterboxd Watchlist & Private Lists", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text("Letterboxd Accounts & Private Lists", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Text(
-                                    lbState.error ?: if (lbState.lastCount > 0) "${lbState.lastCount} films synced (${lbState.username})" else "Sync public watchlist, custom/private list URL, or import a private Letterboxd CSV export.",
+                                    lbState.error ?: if (lbState.accounts.isNotEmpty()) {
+                                        "${lbState.accounts.size} source(s) · ${lbState.lastCount} films in catalogue"
+                                    } else {
+                                        "Add multiple Letterboxd accounts, unlisted/private list URLs, or import private CSV exports (catalogue only — streams resolve from your installed repos)."
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (lbState.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                                lbState.accounts.forEach { acc ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(acc.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                            Text(
+                                                "${acc.filmCount} films · ${if (acc.isPrivateCsv) "Private CSV" else "Synced list"}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            if (!acc.isPrivateCsv) {
+                                                TextButton(
+                                                    enabled = !lbState.syncing,
+                                                    onClick = { scope.launch { dev.asfakul.yumeiro.online.LetterboxdSync.sync(appCtx, acc.target, acc.label) } },
+                                                ) { Text("Sync") }
+                                            }
+                                            TextButton(
+                                                enabled = !lbState.syncing,
+                                                onClick = { dev.asfakul.yumeiro.online.LetterboxdSync.removeAccount(appCtx, acc.id) },
+                                            ) { Text("Remove") }
+                                        }
+                                    }
+                                }
                                 OutlinedTextField(
                                     value = lbUser,
                                     onValueChange = { lbUser = it },
                                     singleLine = true,
-                                    label = { Text("Letterboxd username") },
+                                    label = { Text("Add Letterboxd username") },
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                                 OutlinedTextField(
                                     value = lbListUrl,
                                     onValueChange = { lbListUrl = it },
                                     singleLine = true,
-                                    label = { Text("Optional list URL (public or unlisted)") },
+                                    label = { Text("Or private / unlisted list URL") },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                OutlinedTextField(
+                                    value = lbListName,
+                                    onValueChange = { lbListName = it },
+                                    singleLine = true,
+                                    label = { Text("Optional label (e.g. Friend's List / Private)") },
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), modifier = Modifier.fillMaxWidth()) {
+                                    if (lbState.accounts.any { !it.isPrivateCsv }) {
+                                        TextButton(
+                                            enabled = !lbState.syncing,
+                                            onClick = { scope.launch { dev.asfakul.yumeiro.online.LetterboxdSync.syncAll(appCtx) } },
+                                        ) { Text("Sync all") }
+                                    }
                                     androidx.compose.material3.OutlinedButton(
                                         enabled = !lbState.syncing,
                                         onClick = { csvPicker.launch(arrayOf("text/*", "text/csv", "application/octet-stream")) },
@@ -769,10 +822,14 @@ private fun SettingsCategoryPage(
                                         enabled = !lbState.syncing && (lbUser.isNotBlank() || lbListUrl.isNotBlank()),
                                         onClick = {
                                             scope.launch {
-                                                dev.asfakul.yumeiro.online.LetterboxdSync.sync(appCtx, lbListUrl.ifBlank { lbUser })
+                                                val target = lbListUrl.ifBlank { lbUser }
+                                                dev.asfakul.yumeiro.online.LetterboxdSync.sync(appCtx, target, customLabel = lbListName.ifBlank { null })
+                                                lbUser = ""
+                                                lbListUrl = ""
+                                                lbListName = ""
                                             }
                                         },
-                                    ) { Text(if (lbState.syncing) "Syncing…" else "Sync now") }
+                                    ) { Text(if (lbState.syncing) "Syncing…" else "Add & Sync") }
                                 }
                             }
                         }

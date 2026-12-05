@@ -155,8 +155,13 @@ fun GoogleTvDetailScreen(
                 runCatching { Bridges.start(appCtx) }
                 runCatching { ExtensionManager.ensureLoaded(appCtx) }
                 OnlineSession.cachedDetail(item) ?: run {
-                    val provider = ExtensionManager.provider(item.api)
-                    provider?.let { p -> runCatching { OnlineRepository.load(p, item.url) }.getOrNull() }
+                    if (dev.asfakul.yumeiro.online.CatalogResolver.isCatalogOnly(item.api)) {
+                        dev.asfakul.yumeiro.online.CatalogResolver.resolve(appCtx, item)
+                    } else {
+                        val provider = ExtensionManager.provider(item.api)
+                        provider?.let { p -> runCatching { OnlineRepository.load(p, item.url) }.getOrNull() }
+                            ?: dev.asfakul.yumeiro.online.CatalogResolver.resolve(appCtx, item)
+                    }
                 }
             }
             if (loaded != null) {
@@ -265,7 +270,7 @@ fun GoogleTvDetailScreen(
                             ),
                         ) {
                             Text(
-                                text = item.api,
+                                text = detail?.api?.takeIf { it.isNotBlank() } ?: item.api,
                                 color = Color(0xFFE7D7D9),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,

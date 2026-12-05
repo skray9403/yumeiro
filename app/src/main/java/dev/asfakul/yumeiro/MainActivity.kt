@@ -11,6 +11,8 @@ import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -72,9 +74,16 @@ class MainActivity : androidx.appcompat.app.AppCompatActivity() {
             MTPlayerTheme(palette = palette) {
                 val viewModel: MainViewModel = viewModel()
                 val profileChosen by dev.asfakul.yumeiro.ui.screens.profiles.ProfileSession.chosen.collectAsState()
-                if (profileChosen) MTPlayerApp(viewModel = viewModel)
-                else dev.asfakul.yumeiro.ui.screens.profiles.ProfileGate(this@MainActivity) // PR-1
-                dev.asfakul.yumeiro.ui.screens.extras.AppLockGate(this@MainActivity)
+                androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
+                    if (profileChosen) MTPlayerApp(viewModel = viewModel)
+                    else dev.asfakul.yumeiro.ui.screens.profiles.ProfileGate(this@MainActivity) // PR-1
+                    dev.asfakul.yumeiro.ui.screens.video.AotBackgroundProgressBanner(
+                        modifier = androidx.compose.ui.Modifier
+                            .align(androidx.compose.ui.Alignment.TopCenter)
+                            .statusBarsPadding(),
+                    )
+                    dev.asfakul.yumeiro.ui.screens.extras.AppLockGate(this@MainActivity)
+                }
             }
         }
     }
