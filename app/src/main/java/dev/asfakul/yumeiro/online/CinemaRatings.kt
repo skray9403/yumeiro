@@ -73,10 +73,9 @@ object CinemaRatings {
         if (scores.letterboxd == null && scores.rottenTomatoes == null) return
         val p = prefs ?: return
         runCatching {
-            val o = JSONObject()
-                .put("ts", System.currentTimeMillis())
-                .put("lb", scores.letterboxd)
-                .put("rt", scores.rottenTomatoes)
+            val o = JSONObject().put("ts", System.currentTimeMillis())
+            scores.letterboxd?.let { o.put("lb", it) }
+            scores.rottenTomatoes?.let { o.put("rt", it) }
             p.edit().putString(key, o.toString()).apply()
         }
     }

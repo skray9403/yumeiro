@@ -98,12 +98,12 @@ fun MTPlayerApp(viewModel: MainViewModel) {
     var settingsInSubpage by remember { mutableStateOf(false) }
     var settingsSearchOpen by remember { mutableStateOf(false) }
     var playerMinimized by remember { mutableStateOf(false) }
-    LaunchedEffect(activeTab, settingsInSubpage, currentSub) {
-        if (activeTab != Screen.Settings.route || settingsInSubpage || currentSub != null) {
+    val subStack = remember { mutableStateListOf<String>() }
+    LaunchedEffect(activeTab, settingsInSubpage, subStack.size) {
+        if (activeTab != Screen.Settings.route || settingsInSubpage || subStack.isNotEmpty()) {
             settingsSearchOpen = false
         }
     }
-    val subStack = remember { mutableStateListOf<String>() }
     var lastStackDepth by remember { mutableIntStateOf(0) }
     var backProgress by remember { mutableFloatStateOf(0f) }
     var backEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
