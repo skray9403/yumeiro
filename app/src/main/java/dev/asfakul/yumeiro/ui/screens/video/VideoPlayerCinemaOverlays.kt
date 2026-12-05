@@ -335,9 +335,9 @@ fun CinemaSessionEffects(
         OnlineSession.state.value?.detail?.url ?: videoTitle.substringBefore(" - S").substringBefore(" S0").trim()
     }
     LaunchedEffect(videoId) {
-        val pref = TasteProfileStore.seriesPref(appCtx, seriesKey)
-        if (pref != null && abs(pref.speed - currentSpeed) > 0.05f && pref.speed in 0.5f..2.5f) {
-            onApplySpeed(pref.speed)
+        val savedSpeed = TasteProfileStore.seriesPref(appCtx, seriesKey)?.speed
+        if (savedSpeed != null && abs(savedSpeed - currentSpeed) > 0.05f && savedSpeed in 0.5f..2.5f) {
+            onApplySpeed(savedSpeed)
         }
     }
     LaunchedEffect(currentSpeed) {

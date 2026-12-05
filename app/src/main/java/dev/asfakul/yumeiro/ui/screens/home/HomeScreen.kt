@@ -190,8 +190,8 @@ fun HomeScreen(
         }
     }
 
-    val seedTitle = remember(history, taste.likedTitles) {
-        taste.likedTitles.firstOrNull() ?: history.firstOrNull()?.name
+    val seedTitle = remember(history, taste.recentLikedTitles) {
+        taste.recentLikedTitles.firstOrNull() ?: history.firstOrNull()?.name
     }
     LaunchedEffect(seedTitle) {
         becauseYouWatched = if (!seedTitle.isNullOrBlank()) {

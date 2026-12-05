@@ -98,7 +98,7 @@ object DiscoveryEngine {
     fun rankForUser(context: Context, items: List<OnlineItem>): List<OnlineItem> {
         TasteProfileStore.init(context)
         val taste = TasteProfileStore.state.value
-        val bookmarks = OnlineBookmarks.marks.value.values.map { it.name.lowercase() }.toSet()
+        val bookmarks = OnlineBookmarks.items.value.map { it.name.lowercase() }.toSet()
         val likedWords = taste.recentLikedTitles
             .flatMap { it.lowercase().split(Regex("\\W+")) }
             .filter { it.length >= 4 }
