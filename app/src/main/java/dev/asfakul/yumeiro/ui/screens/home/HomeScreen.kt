@@ -73,9 +73,11 @@ import dev.asfakul.yumeiro.online.OnlineHistory
 import dev.asfakul.yumeiro.online.OnlineItem
 import dev.asfakul.yumeiro.online.OnlineRepository
 import dev.asfakul.yumeiro.online.OnlineRow
+import dev.asfakul.yumeiro.online.LocalCatalog
 import dev.asfakul.yumeiro.online.OnlineSession
 import dev.asfakul.yumeiro.ui.theme.LocalMtPalette
 import dev.asfakul.yumeiro.ui.theme.TopScrollFeather
+import dev.asfakul.yumeiro.ui.theme.m3ExpressiveClickable
 import dev.asfakul.yumeiro.ui.theme.rememberArtBrush
 import kotlinx.coroutines.delay
 
@@ -172,8 +174,10 @@ fun HomeScreen(
         apis.take(3).forEach { api ->
             runCatching {
                 val rows = OnlineRepository.home(api)
-                collected.addAll(rows.filter { it.items.isNotEmpty() }.take(3))
+                val valid = rows.filter { it.items.isNotEmpty() }.take(3)
+                collected.addAll(valid)
                 onlineRows = collected.toList()
+                LocalCatalog.indexAll(appCtx, valid.flatMap { it.items })
             }
         }
         loadingFeed = false
@@ -451,7 +455,7 @@ private fun GoogleTvHeroCarousel(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clickable { onOpenDetail(item) },
+                    .m3ExpressiveClickable { onOpenDetail(item) },
             ) {
                 // Full-bleed edge-to-edge poster (top, left, right)
                 Box(modifier = Modifier.fillMaxSize().background(rememberArtBrush(item.key)))

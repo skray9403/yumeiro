@@ -39,6 +39,8 @@ object PlaybackDiagnostics {
         val bufferedAheadMs: Long = 0L,
         /** Number of mid-playback rebuffer stalls since first frame. */
         val rebufferCount: Int = 0,
+        /** True when active video stream uses HDR10 / HDR10+ / HLG / Dolby Vision transfer. */
+        val isHdr: Boolean = false,
     )
 
     private val _state = MutableStateFlow(Snapshot())

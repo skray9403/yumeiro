@@ -110,7 +110,19 @@ object ExternalDownloader {
                 choice == CHOOSER -> context.startActivity(Intent.createChooser(build().apply { setDataAndType(data, "video/*") }, "Download with").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 is1dm(choice) -> try { context.startActivity(build().setClassName(choice, ONE_DM_ACTIVITY)) }
                     catch (_: ActivityNotFoundException) { context.startActivity(build().setPackage(choice)) }
-                else -> context.startActivity(build().setPackage(choice))
+                else -> try {
+                    context.startActivity(build().setPackage(choice))
+                } catch (_: ActivityNotFoundException) {
+                    // Fallback for apps like Ketch or custom downloaders that accept ACTION_SEND text/plain
+                    val share = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, url)
+                        fileName?.takeIf { it.isNotBlank() }?.let { putExtra(Intent.EXTRA_SUBJECT, it) }
+                        setPackage(choice)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(share)
+                }
             }
             null
         } catch (_: ActivityNotFoundException) {

@@ -652,7 +652,7 @@ private fun VideoPlayerModalContent(
             // Gives up only on a source that is really stuck: no picture after 12 s *and* nothing
             // new downloaded for the last 10 s, or no picture after 45 s (paused time doesn't count).
             // ADR-006 step 3b: the clock itself is a tested state machine (SourceWatch.kt).
-            val watch = dev.asfakul.yumeiro.player.StartWatch()
+            val watch = dev.asfakul.yumeiro.player.StartWatch(minWaitMs = 5_000L, stallMs = 5_000L, maxWaitMs = 20_000L)
             while (true) {
                 delay(1_000L)
                 val v = watch.tick(
@@ -678,7 +678,7 @@ private fun VideoPlayerModalContent(
         // Round 13: a source that started but then buffers forever (dead CDN, expired token
         // mid-file) also moves on to the next source, at the same position.
         LaunchedEffect(video.id) {
-            val watch = dev.asfakul.yumeiro.player.StallWatch()
+            val watch = dev.asfakul.yumeiro.player.StallWatch(stuckMs = 10_000L)
             while (true) {
                 delay(1_000L)
                 val dead = watch.tick(
@@ -1129,6 +1129,24 @@ private fun VideoPlayerModalContent(
     val hostView = androidx.compose.ui.platform.LocalView.current
     var wantsPlay by remember(lease) { mutableStateOf(exoPlayer.playWhenReady) }
     val keepAwake = dev.asfakul.yumeiro.player.ScreenWake.shouldKeepOn(isPlaying, isBuffering, wantsPlay, isEnded)
+    val isHdrStream = androidx.media3.common.ColorInfo.isTransferHdr(activeVideoFormat?.colorInfo)
+    LaunchedEffect(isHdrStream, activity) {
+        dev.asfakul.yumeiro.player.PlaybackDiagnostics.update { it.copy(isHdr = isHdrStream) }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && activity != null) {
+            activity.window.colorMode = if (isHdrStream) {
+                android.content.pm.ActivityInfo.COLOR_MODE_HDR
+            } else {
+                android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT
+            }
+        }
+    }
+    DisposableEffect(activity) {
+        onDispose {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && activity != null) {
+                activity.window.colorMode = android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT
+            }
+        }
+    }
     DisposableEffect(hostView, keepAwake) {
         hostView.keepScreenOn = keepAwake
         onDispose { hostView.keepScreenOn = false }
@@ -1156,7 +1174,7 @@ private fun VideoPlayerModalContent(
         val app = dev.asfakul.yumeiro.player.ExternalPlayers.App.entries.firstOrNull { it.pkg == pkg }
             ?.takeIf { a -> dev.asfakul.yumeiro.player.ExternalPlayers.installed(context).contains(a) }
         val extras = dev.asfakul.yumeiro.player.ExternalPlayers.extras(app, video.title, pos, headers, subs, selected)
-        val i = dev.asfakul.yumeiro.player.ExternalPlayers.toIntent(app, cfg.uri, mime, extras)
+        val i = dev.asfakul.yumeiro.player.ExternalPlayers.toIntent(app, cfg.uri, mime, extras, customPkg = pkg)
         val id = video.id
         val report = currentOnProgressUpdateForHandOff
         val onBack: (dev.asfakul.yumeiro.player.ExternalPlayers.Watched) -> Unit = { w -> if (w.durationMs > 0) report(id, w.positionMs, w.durationMs) }
@@ -1737,7 +1755,7 @@ private fun VideoPlayerModalContent(
     ) {
         if (verticalMode) Box(Modifier.size(1.dp).testTag("video_vertical_mode"))
         // Pure Jetpack Compose Media3 PlayerSurface with true aspect-ratio & resizeMode math
-        val useSurface = usesSurfaceRenderer()
+        val useSurface = usesSurfaceRenderer(rotation = chrome.rotation, gpuEnhance = engineHeight != null || engineUpscale)
         val z = if (docked || hideChrome) dev.asfakul.yumeiro.player.VideoZoom.State() else videoZoom
         androidx.compose.foundation.layout.BoxWithConstraints(
             modifier = Modifier
@@ -2733,8 +2751,10 @@ internal class PlayerChromeState {
 }
 
 /** True when the player draws on a SurfaceView (Settings › Video renderer; Auto = SurfaceView on TV only). */
-internal fun usesSurfaceRenderer(): Boolean = when (dev.asfakul.yumeiro.player.VideoPrefs.renderer.value) {
+internal fun usesSurfaceRenderer(rotation: Int = 0, gpuEnhance: Boolean = false): Boolean = when (dev.asfakul.yumeiro.player.VideoPrefs.renderer.value) {
     dev.asfakul.yumeiro.player.VideoPrefs.Renderer.SURFACE -> true
     dev.asfakul.yumeiro.player.VideoPrefs.Renderer.TEXTURE -> false
-    dev.asfakul.yumeiro.player.VideoPrefs.Renderer.AUTO -> dev.asfakul.yumeiro.Edition.isTv
+    // Use SurfaceView by default on phones too so 10-bit HDR10/HLG streams bypass TextureView SDR clipping;
+    // only fall back to TextureView when rotating the video or applying Anime4K GPU shaders.
+    dev.asfakul.yumeiro.player.VideoPrefs.Renderer.AUTO -> rotation == 0 && !gpuEnhance
 }

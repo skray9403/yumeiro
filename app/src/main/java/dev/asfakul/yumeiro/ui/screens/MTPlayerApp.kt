@@ -10,6 +10,7 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
@@ -314,25 +315,45 @@ fun MTPlayerApp(viewModel: MainViewModel) {
             )
         }
 
-        activeDetailItem?.let { detailItem ->
-            GoogleTvDetailScreen(
-                item = detailItem,
-                onBack = { activeDetailItem = null },
-            )
+        var latchedDetail by remember { mutableStateOf<OnlineItem?>(null) }
+        LaunchedEffect(activeDetailItem) { if (activeDetailItem != null) latchedDetail = activeDetailItem }
+        AnimatedVisibility(
+            visible = activeDetailItem != null,
+            enter = scaleIn(initialScale = 0.94f, animationSpec = YumeiroMotion.defaultSpatialSpec(motion)) +
+                fadeIn(animationSpec = YumeiroMotion.fastEffectsSpec(motion)),
+            exit = scaleOut(targetScale = 0.94f, animationSpec = YumeiroMotion.fastSpatialSpec(motion)) +
+                fadeOut(animationSpec = YumeiroMotion.fastEffectsSpec(motion)),
+        ) {
+            latchedDetail?.let { detailItem ->
+                GoogleTvDetailScreen(
+                    item = detailItem,
+                    onBack = { activeDetailItem = null },
+                )
+            }
         }
 
-        activePlayingVideo?.let { video ->
-            VideoPlayerModal(
-                video = video,
-                onClose = { viewModel.closeVideoPlayer() },
-                onProgressUpdate = { id, pos, dur -> viewModel.updateVideoPlaybackProgress(id, pos, dur) },
-                nextVideo = viewModel.nextVideoInQueue(),
-                hasPreviousVideo = viewModel.previousVideoInQueue() != null,
-                onNextVideo = { viewModel.playNextVideo() },
-                onPreviousVideo = { viewModel.playPreviousVideo() },
-                onFatalError = { pos -> OnlineSession.failover(appCtx, pos, video.id) },
-                watchPage = { player -> PortraitPlayerWatchDeck(video = video, player = player) },
-            )
+        var latchedVideo by remember { mutableStateOf<dev.asfakul.yumeiro.data.model.VideoItem?>(null) }
+        LaunchedEffect(activePlayingVideo) { if (activePlayingVideo != null) latchedVideo = activePlayingVideo }
+        AnimatedVisibility(
+            visible = activePlayingVideo != null,
+            enter = slideInVertically(animationSpec = YumeiroMotion.defaultSpatialSpec(motion)) { it / 6 } +
+                fadeIn(animationSpec = YumeiroMotion.fastEffectsSpec(motion)),
+            exit = slideOutVertically(animationSpec = YumeiroMotion.fastSpatialSpec(motion)) { it / 6 } +
+                fadeOut(animationSpec = YumeiroMotion.fastEffectsSpec(motion)),
+        ) {
+            latchedVideo?.let { video ->
+                VideoPlayerModal(
+                    video = video,
+                    onClose = { viewModel.closeVideoPlayer() },
+                    onProgressUpdate = { id, pos, dur -> viewModel.updateVideoPlaybackProgress(id, pos, dur) },
+                    nextVideo = viewModel.nextVideoInQueue(),
+                    hasPreviousVideo = viewModel.previousVideoInQueue() != null,
+                    onNextVideo = { viewModel.playNextVideo() },
+                    onPreviousVideo = { viewModel.playPreviousVideo() },
+                    onFatalError = { pos -> OnlineSession.failover(appCtx, pos, video.id) },
+                    watchPage = { player -> PortraitPlayerWatchDeck(video = video, player = player) },
+                )
+            }
         }
 
         UniversalAddHost()

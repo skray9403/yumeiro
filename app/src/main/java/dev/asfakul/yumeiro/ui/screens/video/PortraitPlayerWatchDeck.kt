@@ -61,6 +61,7 @@ import dev.asfakul.yumeiro.player.PlaybackDiagnostics
 import dev.asfakul.yumeiro.stream.StreamRepository
 import dev.asfakul.yumeiro.ui.theme.LocalAppPalette
 import dev.asfakul.yumeiro.ui.theme.LocalMtPalette
+import dev.asfakul.yumeiro.ui.theme.m3ExpressiveClickable
 
 @Composable
 fun ColumnScope.PortraitPlayerWatchDeck(
@@ -243,6 +244,7 @@ fun ColumnScope.PortraitPlayerWatchDeck(
             }
             val metrics = listOfNotNull(
                 resLabel,
+                if (diag.isHdr) "HDR10" else null,
                 mbps,
                 if (diag.firstFrame || bufSec > 0) "+${bufSec}s buf" else null,
                 if (diag.rebufferCount > 0) "${diag.rebufferCount} stalls" else if (diag.firstFrame) "0 stalls" else null,
@@ -339,7 +341,7 @@ fun ColumnScope.PortraitPlayerWatchDeck(
                         .fillMaxWidth()
                         .border(if (isTrying || isPlaying) 1.5.dp else 1.dp, rowBorder, RoundedCornerShape(16.dp))
                         .clip(RoundedCornerShape(16.dp))
-                        .clickable {
+                        .m3ExpressiveClickable {
                             if (!isPlaying && !isTrying) {
                                 OnlineSession.switchSource(appCtx, idx, player.positionMs())
                             }
@@ -426,9 +428,8 @@ fun ColumnScope.PortraitPlayerWatchDeck(
                     } else cardBg,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, borderColor, RoundedCornerShape(16.dp))
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable { if (!isCurrent) OnlineSession.playEpisode(appCtx, idx) },
+                                                .clip(RoundedCornerShape(16.dp))
+                        .m3ExpressiveClickable { if (!isCurrent) OnlineSession.playEpisode(appCtx, idx) },
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -472,9 +473,8 @@ private fun DeckActionButton(
         shape = RoundedCornerShape(14.dp),
         color = cardBg,
         modifier = modifier
-            .border(1.dp, borderColor, RoundedCornerShape(14.dp))
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick),
+                        .clip(RoundedCornerShape(14.dp))
+            .m3ExpressiveClickable(onClick = onClick),
     ) {
         Row(
             modifier = Modifier.padding(vertical = 11.dp, horizontal = 8.dp),

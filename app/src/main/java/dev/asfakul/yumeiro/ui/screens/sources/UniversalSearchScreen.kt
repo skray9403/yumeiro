@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import dev.asfakul.yumeiro.online.ExtensionManager
 import dev.asfakul.yumeiro.online.OnlineItem
+import dev.asfakul.yumeiro.online.LocalCatalog
 import dev.asfakul.yumeiro.online.OnlineRepository
 import dev.asfakul.yumeiro.online.OnlineSession
 import dev.asfakul.yumeiro.ui.theme.TopScrollFeather
@@ -118,12 +119,17 @@ fun UniversalSearchScreen(
             searching = false
             return
         }
+        val cached = LocalCatalog.search(context.applicationContext, trimmed)
+        results = cached
         searching = true
-        results = emptyList()
         searchJob = scope.launch {
             val acc = LinkedHashMap<String, OnlineItem>()
+            cached.forEach { acc[it.key] = it }
             runCatching {
                 OnlineRepository.search(trimmed, apis).collect { update ->
+                    if (update.items.isNotEmpty()) {
+                        LocalCatalog.indexAll(context.applicationContext, update.items)
+                    }
                     update.items.forEach { acc[it.key] = it }
                     results = acc.values.toList()
                 }

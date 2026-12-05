@@ -131,9 +131,28 @@ fun QualityAndAudioCard() {
             val ext by VideoPrefs.externalApp.collectAsState()
             val apps = androidx.compose.runtime.remember { listOf<dev.asfakul.yumeiro.player.ExternalPlayers.App?>(null) + dev.asfakul.yumeiro.player.ExternalPlayers.installed(context) }
             val picked = apps.firstOrNull { it?.pkg == ext } ?: apps.first()
-            ChoiceRow("Other player app", "qa_external_app", apps, picked, { it?.label ?: "Choose each time" },
-                { a -> when { a == null -> "Android asks which app to use"; dev.asfakul.yumeiro.player.ExternalPlayers.passesHeaders(a) -> "Gets the link's headers and subtitles"; else -> "Gets subtitles; links that need a login or referer may not play" } }) {
+            ChoiceRow("Other player app", "qa_external_app", apps, picked, { it?.label ?: (ext.ifBlank { "Choose each time" }) },
+                { a -> when { a == null -> "Android asks which app to use (or enter a custom package ID below)"; dev.asfakul.yumeiro.player.ExternalPlayers.passesHeaders(a) -> "Gets the link's headers and subtitles"; else -> "Gets subtitles; links that need a login or referer may not play" } }) {
                 VideoPrefs.setExternalApp(context, it?.pkg.orEmpty())
+            }
+            SettingsDivider()
+            var customPlayerPkg by androidx.compose.runtime.remember(ext) { androidx.compose.runtime.mutableStateOf(ext) }
+            androidx.compose.foundation.layout.Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                androidx.compose.material3.OutlinedTextField(
+                    value = customPlayerPkg,
+                    onValueChange = { customPlayerPkg = it },
+                    label = { Text("Custom player package ID") },
+                    placeholder = { Text("e.g. is.xyz.mpv") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                androidx.compose.material3.TextButton(
+                    onClick = { VideoPrefs.setExternalApp(context, customPlayerPkg.trim()) },
+                ) { Text("Save") }
             }
             SettingsDivider()
         }

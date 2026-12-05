@@ -72,6 +72,15 @@ import dev.asfakul.yumeiro.online.OnlineItem
 import dev.asfakul.yumeiro.online.download.DownloaderPrefs
 import dev.asfakul.yumeiro.online.download.ExternalDownloader
 import dev.asfakul.yumeiro.ui.theme.LocalMtPalette
+import dev.asfakul.yumeiro.ui.theme.m3ExpressiveClickable
+import dev.asfakul.yumeiro.ui.theme.YumeiroMotion
+import dev.asfakul.yumeiro.ui.theme.ThemeSettings
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedContent
 import dev.asfakul.yumeiro.ui.theme.TopScrollFeather
 import dev.asfakul.yumeiro.ui.theme.YumeiroSplitButtonGroup
 import dev.asfakul.yumeiro.ui.theme.rememberArtBrush
@@ -231,7 +240,7 @@ fun YumeiroWatchlistScreen(
                             Surface(
                                 shape = RoundedCornerShape(24.dp),
                                 color = cardBg,
-                                modifier = Modifier.fillMaxWidth().border(1.dp, borderColor, RoundedCornerShape(24.dp)),
+                                modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text("Your Watchlist is empty", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
@@ -335,7 +344,7 @@ fun YumeiroWatchlistScreen(
                             Surface(
                                 shape = RoundedCornerShape(24.dp),
                                 color = cardBg,
-                                modifier = Modifier.fillMaxWidth().border(1.dp, borderColor, RoundedCornerShape(24.dp)),
+                                modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text("No tracked episodes yet", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
@@ -354,8 +363,7 @@ fun YumeiroWatchlistScreen(
                                 color = cardBg,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .border(1.dp, borderColor, RoundedCornerShape(20.dp))
-                                    .clip(RoundedCornerShape(20.dp))
+                                                                        .clip(RoundedCornerShape(20.dp))
                                     .clickable { onOpenDetail(entry.toItem()) },
                             ) {
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -402,7 +410,7 @@ fun YumeiroWatchlistScreen(
                         Surface(
                             shape = RoundedCornerShape(24.dp),
                             color = cardBg,
-                            modifier = Modifier.fillMaxWidth().border(1.dp, borderColor, RoundedCornerShape(24.dp)),
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -440,6 +448,31 @@ fun YumeiroWatchlistScreen(
                                     ) {
                                         Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal)
                                         if (chosen) Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                                var customDlPkg by remember(downloaderPkg) { mutableStateOf(if (ExternalDownloader.KNOWN.none { it.pkg == downloaderPkg } && downloaderPkg != ExternalDownloader.IN_APP && downloaderPkg != ExternalDownloader.CHOOSER) downloaderPkg else "") }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    OutlinedTextField(
+                                        value = customDlPkg,
+                                        onValueChange = { customDlPkg = it },
+                                        label = { Text("Custom downloader package ID") },
+                                        placeholder = { Text("e.g. com.linroid.ketch.app.debug") },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    TextButton(
+                                        enabled = customDlPkg.isNotBlank(),
+                                        onClick = {
+                                            val pkg = customDlPkg.trim()
+                                            DownloaderPrefs.setDownloader(appCtx, pkg)
+                                            Toast.makeText(context, "Downloader set to $pkg", Toast.LENGTH_SHORT).show()
+                                        },
+                                    ) {
+                                        Text("Use")
                                     }
                                 }
                             }

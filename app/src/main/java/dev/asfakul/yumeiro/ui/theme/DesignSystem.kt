@@ -20,6 +20,8 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -182,8 +184,40 @@ fun TopScrollFeather(
 }
 
 /**
- * High-contrast M3E split rounded-rect button group (Photos | Collections style),
- * replacing nested pill-inside-pill controls throughout the app.
+ * Reusable Material 3 Expressive touch reaction modifier:
+ * Combines tactile spring press scale (0.96f) with Material ripple indication.
+ */
+@androidx.compose.runtime.Composable
+fun androidx.compose.ui.Modifier.m3ExpressiveClickable(
+    enabled: Boolean = true,
+    pressedScale: Float = 0.96f,
+    onClick: () -> Unit,
+): androidx.compose.ui.Modifier {
+    val motion by ThemeSettings.motion.collectAsState()
+    val interaction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (pressed && enabled) pressedScale else 1f,
+        animationSpec = YumeiroMotion.fastSpatialSpec(motion),
+        label = "m3e_press_scale",
+    )
+    return this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .clickable(
+            interactionSource = interaction,
+            indication = androidx.compose.foundation.LocalIndication.current,
+            enabled = enabled,
+            onClick = onClick,
+        )
+}
+
+/**
+ * 100% Material 3 Expressive Connected Button Group:
+ * Outer corners 24dp, inner corners 6dp, 2dp gap, with spring-morphing stadium pill (24dp)
+ * and tactile press scale on the active segment.
  */
 @androidx.compose.runtime.Composable
 fun YumeiroSplitButtonGroup(
@@ -192,40 +226,62 @@ fun YumeiroSplitButtonGroup(
     onSelect: (Int) -> Unit,
     modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier,
 ) {
-    val palette = LocalMtPalette.current
-    val activeBg = if (palette.isDark) androidx.compose.ui.graphics.Color(0xFFE2E6DC) else androidx.compose.ui.graphics.Color(0xFF2F332B)
-    val activeFg = if (palette.isDark) androidx.compose.ui.graphics.Color(0xFF141612) else androidx.compose.ui.graphics.Color.White
-    val inactiveBg = if (palette.isDark) androidx.compose.ui.graphics.Color(0xFF24272D) else androidx.compose.ui.graphics.Color(0xFFE4E2DA)
-    val inactiveFg = if (palette.isDark) androidx.compose.ui.graphics.Color(0xFFD8DCE3) else androidx.compose.ui.graphics.Color(0xFF242420)
+    val motion by ThemeSettings.motion.collectAsState()
+    val activeBg = androidx.compose.material3.MaterialTheme.colorScheme.secondaryContainer
+    val activeFg = androidx.compose.material3.MaterialTheme.colorScheme.onSecondaryContainer
+    val inactiveBg = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh
+    val inactiveFg = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
 
     androidx.compose.foundation.layout.Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
     ) {
         labels.forEachIndexed { idx, label ->
             val selected = idx == selectedIndex
+            val isFirst = idx == 0
+            val isLast = idx == labels.lastIndex
+            val targetStart = if (selected || isFirst) 24.dp else 6.dp
+            val targetEnd = if (selected || isLast) 24.dp else 6.dp
+            val startCorner by androidx.compose.animation.core.animateDpAsState(
+                targetValue = targetStart,
+                animationSpec = YumeiroMotion.defaultSpatialSpec(motion),
+                label = "m3e_seg_start_$idx",
+            )
+            val endCorner by androidx.compose.animation.core.animateDpAsState(
+                targetValue = targetEnd,
+                animationSpec = YumeiroMotion.defaultSpatialSpec(motion),
+                label = "m3e_seg_end_$idx",
+            )
+            val shape = androidx.compose.foundation.shape.RoundedCornerShape(
+                topStart = startCorner,
+                bottomStart = startCorner,
+                topEnd = endCorner,
+                bottomEnd = endCorner,
+            )
             val bg by androidx.compose.animation.animateColorAsState(
                 targetValue = if (selected) activeBg else inactiveBg,
+                animationSpec = YumeiroMotion.fastEffectsSpec(motion),
                 label = "split_bg_$idx",
             )
             val fg by androidx.compose.animation.animateColorAsState(
                 targetValue = if (selected) activeFg else inactiveFg,
+                animationSpec = YumeiroMotion.fastEffectsSpec(motion),
                 label = "split_fg_$idx",
             )
             androidx.compose.foundation.layout.Box(
                 modifier = androidx.compose.ui.Modifier
                     .weight(1f)
-                    .height(42.dp)
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                    .height(44.dp)
+                    .clip(shape)
                     .background(bg)
-                    .clickable { onSelect(idx) },
+                    .m3ExpressiveClickable(pressedScale = 0.95f) { onSelect(idx) },
                 contentAlignment = androidx.compose.ui.Alignment.Center,
             ) {
                 androidx.compose.material3.Text(
                     text = label,
                     color = fg,
                     fontSize = 12.5.sp,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.SemiBold,
                     maxLines = 1,
                 )
             }

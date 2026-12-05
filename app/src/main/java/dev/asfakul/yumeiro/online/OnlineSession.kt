@@ -314,6 +314,14 @@ object OnlineSession {
                 started = true
                 lastPublish = 0L
                 publish(false)
+                // Parallel Mirror Racing + Per-Host Speed Memory (2.2s Range probe cap)
+                val currentLinks = _state.value?.takeIf { it.data == data }?.links.orEmpty()
+                if (currentLinks.size > 1) {
+                    val raced = MirrorSpeedMemory.raceAndRank(context, currentLinks)
+                    _state.update { cur ->
+                        if (cur == null || cur.data != data) cur else cur.copy(links = raced, linkIndex = 0)
+                    }
+                }
                 kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
                     if (_state.value?.data == data) playCurrent(context, 0, resumeMs)
                 }
@@ -424,6 +432,7 @@ object OnlineSession {
         if (next != null) {
             _state.update { cur -> (cur ?: s).copy(failed = failed) }
             _tryingIndex.value = next
+            s.links.getOrNull(s.linkIndex)?.let { MirrorSpeedMemory.recordFailure(context, it.url) }
             Log.w(TAG, "failover → ${s.links[next].name}")
             // Dead links can fail within milliseconds of each other; tearing players down and up
             // that fast starved the main thread (ANR / force close). Space failovers out.

@@ -215,6 +215,12 @@ fun AspectRatioDialog(
         Triple(AspectRatioFrameLayout.RESIZE_MODE_FIXED_WIDTH, "100% Original", "Renders without scaling at native pixel size")
     )
 
+    val playerAccent = Color(0xFFA8C7FA)
+    val cardSelectedBg = Color(0xFF28344A)
+    val cardUnselectedBg = Color(0xFF202430)
+    val titleInk = Color(0xFFF4F6FA)
+    val subInk = Color(0xFFA8B3C7)
+
     TsukiDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -222,14 +228,14 @@ fun AspectRatioDialog(
                 Icon(
                     imageVector = Icons.Default.AspectRatio,
                     contentDescription = null,
-                    tint = SpotifyGreen,
+                    tint = playerAccent,
                     modifier = Modifier.size(24.dp)
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
                     text = "Aspect ratio",
                     style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary,
+                    color = titleInk,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -237,15 +243,16 @@ fun AspectRatioDialog(
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 modes.forEach { (mode, title, desc) ->
                     val isSelected = currentResizeMode == mode
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isSelected) SpotifyGreen.copy(alpha = 0.18f) else DarkSurfaceContainer,
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (isSelected) cardSelectedBg else cardUnselectedBg,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
                             .clickable {
                                 onResizeModeSelect(mode, title)
                                 onDismiss()
@@ -255,7 +262,7 @@ fun AspectRatioDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             RadioButton(
@@ -265,8 +272,8 @@ fun AspectRatioDialog(
                                     onDismiss()
                                 },
                                 colors = RadioButtonDefaults.colors(
-                                    selectedColor = SpotifyGreen,
-                                    unselectedColor = Color(0xFFA6B0C4)
+                                    selectedColor = playerAccent,
+                                    unselectedColor = subInk
                                 )
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -275,12 +282,12 @@ fun AspectRatioDialog(
                                     text = title,
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) SpotifyGreen else Color(0xFFF4F6FA)
+                                    color = if (isSelected) playerAccent else titleInk
                                 )
                                 Text(
                                     text = desc,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFFA6B0C4),
+                                    color = subInk,
                                     fontSize = 11.sp,
                                     lineHeight = 14.sp,
                                 )
@@ -293,9 +300,9 @@ fun AspectRatioDialog(
         confirmButton = {
             TextButton(
                 onClick = onDismiss,
-                colors = ButtonDefaults.textButtonColors(contentColor = SpotifyGreen)
+                colors = ButtonDefaults.textButtonColors(contentColor = playerAccent)
             ) {
-                Text("Close")
+                Text("Close", fontWeight = FontWeight.SemiBold)
             }
         },
         containerColor = Color(0xFF151821),

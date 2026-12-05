@@ -86,9 +86,10 @@ object ExternalPlayers {
         runCatching { context.packageManager.getLaunchIntentForPackage(a.pkg) != null }.getOrDefault(false)
     }
 
-    fun toIntent(app: App?, uri: Uri, mime: String, extras: Map<String, Any>): Intent {
+    fun toIntent(app: App?, uri: Uri, mime: String, extras: Map<String, Any>, customPkg: String? = null): Intent {
         val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        if (app != null) i.setPackage(app.pkg)
+        val targetPkg = app?.pkg ?: customPkg?.takeIf { it.isNotBlank() }
+        if (targetPkg != null) i.setPackage(targetPkg)
         if (app == App.VLC) i.component = android.content.ComponentName(app.pkg, "org.videolan.vlc.gui.video.VideoPlayerActivity")
         extras.forEach { (k, v) ->
             when (v) {
