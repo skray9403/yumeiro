@@ -259,7 +259,7 @@ object DiscoveryEngine {
                             val url = o.optString("url")
                             val lang = o.optString("lang", "English")
                             if (url.startsWith("http")) {
-                                add(OnlineSubtitle(language = "$lang (OpenSubtitles v3)", url = url))
+                                add(OnlineSubtitle(language = "$lang (OpenSubtitles v3)", url = url, headers = emptyMap()))
                             }
                         }
                     }
