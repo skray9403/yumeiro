@@ -117,18 +117,14 @@ fun YumeiroFloatingDock(
                 label = "search_fab_scale",
             )
             Surface(
+                onClick = onOpenSearch,
+                interactionSource = fabInteraction,
                 modifier = Modifier
                     .size(60.dp)
                     .graphicsLayer {
                         scaleX = fabScale
                         scaleY = fabScale
                     }
-                    .clip(CircleShape)
-                    .clickable(
-                        interactionSource = fabInteraction,
-                        indication = null,
-                        onClick = onOpenSearch,
-                    )
                     .testTag("dock_search_fab"),
                 shape = CircleShape,
                 color = dockBg,

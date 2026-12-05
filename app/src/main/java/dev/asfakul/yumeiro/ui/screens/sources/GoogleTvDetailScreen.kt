@@ -196,6 +196,7 @@ fun GoogleTvDetailScreen(
             year = detail?.year,
             imdbId = detail?.imdbId,
             isSeries = isSeries,
+            context = appCtx,
         )
     }
 

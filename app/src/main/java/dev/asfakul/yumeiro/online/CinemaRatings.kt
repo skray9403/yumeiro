@@ -4,18 +4,19 @@
  */
 package dev.asfakul.yumeiro.online
 
+import android.content.Context
+import android.content.SharedPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
 
 /**
  * Keyless fetcher for Letterboxd (/5.0) and Rotten Tomatoes Tomatometer (%) ratings
- * used on the title detail screen instead of IMDb scores.
+ * with a 24-hour persistent disk cache so revisited titles show scores instantaneously.
  */
 object CinemaRatings {
     data class Scores(
@@ -23,9 +24,19 @@ object CinemaRatings {
         val rottenTomatoes: Int? = null,
     )
 
+    private const val PREFS_NAME = "yumeiro_cinema_ratings_v1"
+    private const val TTL_MS = 24L * 60L * 60L * 1000L
+
     private val cache = ConcurrentHashMap<String, Scores>()
+    @Volatile private var prefs: SharedPreferences? = null
 
     private val http by lazy { YumeiroHttp.derived(8_000L, 10_000L) }
+
+    fun init(context: Context) {
+        if (prefs == null) {
+            prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        }
+    }
 
     fun clearCaches() { cache.clear() }
 
@@ -46,16 +57,46 @@ object CinemaRatings {
         .replace(Regex("""[^a-z0-9]+"""), sep)
         .trim(sep[0])
 
+    private fun readDisk(key: String): Scores? {
+        val raw = prefs?.getString(key, null) ?: return null
+        return runCatching {
+            val o = JSONObject(raw)
+            val ts = o.optLong("ts", 0L)
+            if (System.currentTimeMillis() - ts > TTL_MS) return null
+            val lb = if (o.has("lb") && !o.isNull("lb")) o.optDouble("lb") else null
+            val rt = if (o.has("rt") && !o.isNull("rt")) o.optInt("rt") else null
+            if (lb == null && rt == null) null else Scores(letterboxd = lb, rottenTomatoes = rt)
+        }.getOrNull()
+    }
+
+    private fun writeDisk(key: String, scores: Scores) {
+        if (scores.letterboxd == null && scores.rottenTomatoes == null) return
+        val p = prefs ?: return
+        runCatching {
+            val o = JSONObject()
+                .put("ts", System.currentTimeMillis())
+                .put("lb", scores.letterboxd)
+                .put("rt", scores.rottenTomatoes)
+            p.edit().putString(key, o.toString()).apply()
+        }
+    }
+
     suspend fun fetch(
         title: String,
         year: Int? = null,
         imdbId: String? = null,
         isSeries: Boolean = false,
+        context: Context? = null,
     ): Scores = withContext(Dispatchers.IO) {
+        if (context != null) init(context)
         val cleanTitle = title.replace(Regex("""\s*\(\d{4}\)$"""), "").trim()
         if (cleanTitle.isBlank()) return@withContext Scores()
         val key = "${cleanTitle.lowercase()}|${year ?: ""}|${imdbId.orEmpty()}|$isSeries"
         cache[key]?.let { return@withContext it }
+        readDisk(key)?.let { disk ->
+            cache[key] = disk
+            return@withContext disk
+        }
 
         val scores = coroutineScope {
             val lb = async { fetchLetterboxd(cleanTitle, year, imdbId) }
@@ -64,6 +105,7 @@ object CinemaRatings {
         }
         if (cache.size > 240) cache.clear()
         cache[key] = scores
+        writeDisk(key, scores)
         scores
     }
 

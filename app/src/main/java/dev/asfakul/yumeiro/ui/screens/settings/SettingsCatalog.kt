@@ -83,11 +83,11 @@ object SettingsCatalog {
             settings = listOf("ADM", "1DM", "1DM+", "Fast-start playback"),
         ),
         LIBRARY(
-            Group.PLAYBACK,
-            "Library & storage",
-            "Rescan this device for local videos",
-            listOf("scan", "rescan", "media", "files", "folder", "local"),
-            settings = listOf("Rescan this device"),
+            Group.SOURCES,
+            "Letterboxd & watchlists",
+            "Multi-account Letterboxd, private lists & CSV import",
+            listOf("letterboxd", "watchlist", "csv", "private", "lists", "sync", "accounts"),
+            settings = listOf("Letterboxd Accounts & Private Lists", "Sync All", "Import CSV"),
         ),
 
         SOURCES(
@@ -157,7 +157,7 @@ object SettingsCatalog {
 
     fun byGroup(): List<Pair<Group, List<Category>>> =
         Group.entries.mapNotNull { g ->
-            val items = Category.entries.filter { it.group == g && it != Category.GUIDE && it != Category.LIBRARY }
+            val items = Category.entries.filter { it.group == g && it != Category.GUIDE }
             if (items.isEmpty()) null else g to items
         }
 

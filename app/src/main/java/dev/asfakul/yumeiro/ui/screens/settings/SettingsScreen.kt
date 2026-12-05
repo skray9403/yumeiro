@@ -108,6 +108,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -134,6 +135,8 @@ fun SettingsScreen(
     onOpenPage: (String) -> Unit = {},
     onSubpageChanged: (Boolean) -> Unit = {},
     showBack: Boolean = true,
+    searchOpen: Boolean = false,
+    onSearchOpenChange: (Boolean) -> Unit = {},
 ) {
     var openName by rememberSaveable { mutableStateOf<String?>(null) }
     var subBackProgress by remember { mutableFloatStateOf(0f) }
@@ -184,7 +187,10 @@ fun SettingsScreen(
                 modifier = modifier,
                 showBack = showBack,
                 onBackClick = onBackClick,
+                searchOpen = searchOpen,
+                onSearchOpenChange = onSearchOpenChange,
                 onOpenCategory = { cat ->
+                    onSearchOpenChange(false)
                     val r = cat.route
                     if (r != null) onOpenPage(r) else openName = cat.name
                 },
@@ -338,7 +344,8 @@ private fun GoogleSettingsRow(
                     text = status?.text?.let { "$it · ${category.summary}" } ?: category.summary,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }
         }
@@ -350,6 +357,8 @@ private fun SettingsHome(
     modifier: Modifier,
     showBack: Boolean,
     onBackClick: () -> Unit,
+    searchOpen: Boolean,
+    onSearchOpenChange: (Boolean) -> Unit,
     onOpenCategory: (Category) -> Unit,
 ) {
     val context = LocalContext.current
@@ -357,8 +366,18 @@ private fun SettingsHome(
     val statuses = rememberStatuses()
     val activeMotion by ThemeSettings.motion.collectAsState()
     val activeDl by DownloaderPrefs.selectedPkg.collectAsState()
+    var query by rememberSaveable { mutableStateOf("") }
+    val searchResults = remember(query) { SettingsCatalog.search(query) }
+    val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
 
     LaunchedEffect(Unit) { DownloaderPrefs.init(context.applicationContext) }
+    LaunchedEffect(searchOpen) {
+        if (searchOpen) {
+            runCatching { searchFocus.requestFocus() }
+        } else {
+            query = ""
+        }
+    }
 
     val pillBg = if (palette.isDark) Color(0xFF1C1F26) else Color(0xFFFFFFFF)
 
@@ -376,7 +395,7 @@ private fun SettingsHome(
             .fillMaxSize()
             .statusBarsPadding()
             .testTag("settings_screen_root"),
-        contentPadding = PaddingValues(start = 15.dp, end = 15.dp, top = 12.dp, bottom = 116.dp + navBarBottom),
+        contentPadding = PaddingValues(start = 15.dp, end = 15.dp, top = 12.dp, bottom = 132.dp + navBarBottom),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         item(key = "gset_header") {
@@ -417,6 +436,73 @@ private fun SettingsHome(
         }
 
 
+        if (searchOpen) {
+            item(key = "settings_inline_search") {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("Search settings...") },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Default.Search,
+                            contentDescription = null,
+                        )
+                    },
+                    trailingIcon = {
+                        androidx.compose.material3.IconButton(
+                            onClick = {
+                                if (query.isNotEmpty()) query = "" else onSearchOpenChange(false)
+                            },
+                        ) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "Close search",
+                            )
+                        }
+                    },
+                    singleLine = true,
+                    shape = CircleShape,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = pillBg,
+                        focusedContainerColor = pillBg,
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, bottom = 10.dp)
+                        .focusRequester(searchFocus)
+                        .testTag("settings_search"),
+                )
+            }
+        }
+
+        if (searchOpen && query.isNotBlank()) {
+            if (searchResults.isEmpty()) {
+                item(key = "settings_search_empty") {
+                    Text(
+                        text = "No settings match \"$query\"",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 16.dp),
+                    )
+                }
+            } else {
+                itemsIndexed(searchResults, key = { _, c -> "sr_${c.name}" }) { index, c ->
+                    val dynamicStatus = when (c) {
+                        Category.MOTION -> Status(activeMotion.label, true)
+                        Category.DOWNLOADS -> Status(ExternalDownloader.label(activeDl), true)
+                        else -> statuses[c]
+                    }
+                    GoogleSettingsRow(
+                        category = c,
+                        status = dynamicStatus,
+                        shape = expressiveGroupShape(index, searchResults.size),
+                        onClick = { onOpenCategory(c) },
+                    )
+                }
+            }
+        } else {
             SettingsCatalog.byGroup().forEach { (group, cats) ->
                 item(key = "sp_top_${group.name}") {
                     Spacer(Modifier.height(12.dp))
@@ -442,6 +528,7 @@ private fun SettingsHome(
                     )
                 }
             }
+        }
     }
     TopScrollFeather(
         visible = scrolled,
@@ -670,16 +757,6 @@ private fun SettingsCategoryPage(
                 }
                 Category.LIVE_TV -> Unit
                 Category.LIBRARY -> {
-                    item("library") {
-                        SettingsCard {
-                            SettingsActionRow(
-                                title = "Rescan this device",
-                                subtitle = "Look for new local videos right now",
-                                testTag = "setting_manual_rescan",
-                                onClick = onRescanClick,
-                            )
-                        }
-                    }
                     item("letterboxd_settings_sync") {
                         val appCtx = context.applicationContext
                         val scope = rememberCoroutineScope()

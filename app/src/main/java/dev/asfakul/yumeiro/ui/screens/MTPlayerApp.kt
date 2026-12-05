@@ -96,6 +96,13 @@ fun MTPlayerApp(viewModel: MainViewModel) {
     var activeDetailItem by remember { mutableStateOf<OnlineItem?>(null) }
     var pendingSearchQuery by remember { mutableStateOf("") }
     var settingsInSubpage by remember { mutableStateOf(false) }
+    var settingsSearchOpen by remember { mutableStateOf(false) }
+    var playerMinimized by remember { mutableStateOf(false) }
+    LaunchedEffect(activeTab, settingsInSubpage, currentSub) {
+        if (activeTab != Screen.Settings.route || settingsInSubpage || currentSub != null) {
+            settingsSearchOpen = false
+        }
+    }
     val subStack = remember { mutableStateListOf<String>() }
     var lastStackDepth by remember { mutableIntStateOf(0) }
     var backProgress by remember { mutableFloatStateOf(0f) }
@@ -249,6 +256,8 @@ fun MTPlayerApp(viewModel: MainViewModel) {
                             onOpenPage = { route -> pushSub(route) },
                             onSubpageChanged = { settingsInSubpage = it },
                             showBack = false,
+                            searchOpen = settingsSearchOpen,
+                            onSearchOpenChange = { settingsSearchOpen = it },
                         )
                     }
                 }
@@ -326,7 +335,7 @@ fun MTPlayerApp(viewModel: MainViewModel) {
 
         // Compact, Reactive Floating Dock + Detached Search FAB (Hidden on ALL Subpages, Detail & Player)
         AnimatedVisibility(
-            visible = currentSub == null && !settingsInSubpage && activeDetailItem == null && activePlayingVideo == null,
+            visible = currentSub == null && !settingsInSubpage && activeDetailItem == null && (activePlayingVideo == null || playerMinimized),
             enter = slideInVertically(animationSpec = YumeiroMotion.fastSpatialSpec(motion)) { it } +
                 fadeIn(animationSpec = YumeiroMotion.fastEffectsSpec(motion)),
             exit = slideOutVertically(animationSpec = YumeiroMotion.fastSpatialSpec(motion)) { it } +
@@ -336,7 +345,13 @@ fun MTPlayerApp(viewModel: MainViewModel) {
             YumeiroFloatingDock(
                 currentRoute = activeTab,
                 onSelectRoute = { activeTab = it },
-                onOpenSearch = { pushSub(Screen.Search.route) },
+                onOpenSearch = {
+                    if (activeTab == Screen.Settings.route) {
+                        settingsSearchOpen = !settingsSearchOpen
+                    } else {
+                        pushSub(Screen.Search.route)
+                    }
+                },
             )
         }
 
@@ -377,6 +392,10 @@ fun MTPlayerApp(viewModel: MainViewModel) {
         var latchedVideo by remember { mutableStateOf<dev.asfakul.yumeiro.data.model.VideoItem?>(null) }
         if (activePlayingVideo != null && latchedVideo != activePlayingVideo) {
             latchedVideo = activePlayingVideo
+            playerMinimized = false
+        }
+        if (activePlayingVideo == null && playerMinimized) {
+            playerMinimized = false
         }
         AnimatedVisibility(
             visible = activePlayingVideo != null,
@@ -396,6 +415,10 @@ fun MTPlayerApp(viewModel: MainViewModel) {
                     onPreviousVideo = { viewModel.playPreviousVideo() },
                     onFatalError = { pos -> OnlineSession.failover(appCtx, pos, video.id) },
                     watchPage = { player -> PortraitPlayerWatchDeck(video = video, player = player) },
+                    minimized = playerMinimized,
+                    onMinimize = { playerMinimized = true },
+                    onExpand = { playerMinimized = false },
+                    minimizedBottomInset = 104.dp,
                 )
             }
         }

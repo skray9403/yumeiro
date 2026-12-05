@@ -220,13 +220,18 @@ fun VideoPlayerModal(
                     .shadow(18.dp, RoundedCornerShape(14.dp))
                     .clip(RoundedCornerShape(14.dp))
                     .pointerInput(maxDx, maxDy) {
-                        detectDragGestures { change, d ->
-                            change.consume()
-                            drag = androidx.compose.ui.geometry.Offset(
-                                (drag.x + d.x).coerceIn(-maxDx, 0f),
-                                (drag.y + d.y).coerceIn(-maxDy, 0f),
-                            )
-                        }
+                        detectDragGestures(
+                            onDragEnd = {
+                                drag = drag.copy(x = if (drag.x < -maxDx / 2f) -maxDx else 0f)
+                            },
+                            onDrag = { change, d ->
+                                change.consume()
+                                drag = androidx.compose.ui.geometry.Offset(
+                                    (drag.x + d.x).coerceIn(-maxDx, 0f),
+                                    (drag.y + d.y).coerceIn(-maxDy, 0f),
+                                )
+                            },
+                        )
                     }
                     .onGloballyPositioned { c ->
                         // ST-21: tell the message host where the window is (dp from the window bottom).

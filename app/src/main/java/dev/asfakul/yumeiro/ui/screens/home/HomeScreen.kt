@@ -254,7 +254,7 @@ fun HomeScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 112.dp + navBarBottom),
+            contentPadding = PaddingValues(bottom = 124.dp + navBarBottom),
             verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
             // 1. 1:1 Google TV Full-Bleed Edge-to-Edge Hero Banner (top, left, right)
@@ -387,6 +387,22 @@ fun HomeScreen(
                                                 contentDescription = entry.name,
                                                 contentScale = ContentScale.Crop,
                                                 modifier = Modifier.fillMaxSize(),
+                                            )
+                                        }
+                                        val remMin = ((entry.durationMs - entry.positionMs) / 60_000L).coerceAtLeast(0L)
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = Color(0xCC0D0F14),
+                                            modifier = Modifier
+                                                .align(Alignment.BottomEnd)
+                                                .padding(end = 6.dp, bottom = 10.dp),
+                                        ) {
+                                            Text(
+                                                text = if (remMin > 0L) "▶ ${remMin}m left" else "▶ Resume",
+                                                color = Color.White,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                                             )
                                         }
                                         LinearProgressIndicator(
