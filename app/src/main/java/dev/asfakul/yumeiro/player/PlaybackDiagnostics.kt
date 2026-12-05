@@ -35,6 +35,10 @@ object PlaybackDiagnostics {
         val bitrate: Int = 0,
         /** Exact size when the source knows it (device files), else 0. */
         val sizeBytes: Long = 0,
+        /** Live buffered runway ahead of current playhead in milliseconds. */
+        val bufferedAheadMs: Long = 0L,
+        /** Number of mid-playback rebuffer stalls since first frame. */
+        val rebufferCount: Int = 0,
     )
 
     private val _state = MutableStateFlow(Snapshot())

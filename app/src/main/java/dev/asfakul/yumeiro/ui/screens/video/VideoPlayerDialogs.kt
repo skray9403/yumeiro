@@ -14,6 +14,7 @@ import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -234,12 +235,15 @@ fun AspectRatioDialog(
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 modes.forEach { (mode, title, desc) ->
                     val isSelected = currentResizeMode == mode
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = if (isSelected) SpotifyGreen.copy(alpha = 0.15f) else DarkSurfaceContainer,
+                        color = if (isSelected) SpotifyGreen.copy(alpha = 0.18f) else DarkSurfaceContainer,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
@@ -251,7 +255,7 @@ fun AspectRatioDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(12.dp),
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             RadioButton(
@@ -262,22 +266,23 @@ fun AspectRatioDialog(
                                 },
                                 colors = RadioButtonDefaults.colors(
                                     selectedColor = SpotifyGreen,
-                                    unselectedColor = TextSecondary
+                                    unselectedColor = Color(0xFFA6B0C4)
                                 )
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = title,
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) SpotifyGreen else TextPrimary
+                                    color = if (isSelected) SpotifyGreen else Color(0xFFF4F6FA)
                                 )
                                 Text(
                                     text = desc,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = TextSecondary,
-                                    fontSize = 11.sp
+                                    color = Color(0xFFA6B0C4),
+                                    fontSize = 11.sp,
+                                    lineHeight = 14.sp,
                                 )
                             }
                         }

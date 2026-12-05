@@ -77,8 +77,8 @@ object SettingsCatalog {
         ),
         DOWNLOADS(
             Group.PLAYBACK,
-            "Video downloader (ADM / 1DM)",
-            "External ADM, 1DM, 1DM+ hook & 500ms fast-start buffer",
+            "Video downloader (Ketch / ADM / 1DM)",
+            "External Ketch, ADM, 1DM, 1DM+ hook & 500ms fast-start buffer",
             listOf("download", "adm", "1dm", "fdm", "video", "fast", "buffer", "external"),
             settings = listOf("ADM", "1DM", "1DM+", "Fast-start playback"),
         ),

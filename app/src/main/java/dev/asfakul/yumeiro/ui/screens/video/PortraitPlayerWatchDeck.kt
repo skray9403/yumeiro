@@ -57,6 +57,7 @@ import dev.asfakul.yumeiro.online.OnlineBookmarks
 import dev.asfakul.yumeiro.online.OnlineSession
 import dev.asfakul.yumeiro.online.download.DownloaderPrefs
 import dev.asfakul.yumeiro.online.download.ExternalDownloader
+import dev.asfakul.yumeiro.player.PlaybackDiagnostics
 import dev.asfakul.yumeiro.stream.StreamRepository
 import dev.asfakul.yumeiro.ui.theme.LocalAppPalette
 import dev.asfakul.yumeiro.ui.theme.LocalMtPalette
@@ -74,6 +75,7 @@ fun ColumnScope.PortraitPlayerWatchDeck(
     val marks by OnlineBookmarks.marks.collectAsState()
     val downloaderPkg by DownloaderPrefs.selectedPkg.collectAsState()
     val fastStart by DownloaderPrefs.fastStart.collectAsState()
+    val diag by PlaybackDiagnostics.state.collectAsState()
 
     LaunchedEffect(Unit) {
         DownloaderPrefs.init(appCtx)
@@ -152,9 +154,13 @@ fun ColumnScope.PortraitPlayerWatchDeck(
         // Quick Action Split Buttons: ADM / 1DM · Watchlist · Fast-Start
         item(key = "actions") {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val dlLabel = when (downloaderPkg) {
+                    ExternalDownloader.IN_APP, ExternalDownloader.CHOOSER -> "Ketch / ADM"
+                    else -> ExternalDownloader.label(downloaderPkg)
+                }
                 DeckActionButton(
                     icon = Icons.Outlined.Download,
-                    label = "ADM / 1DM",
+                    label = dlLabel,
                     cardBg = cardBg,
                     borderColor = borderColor,
                     primaryText = primaryText,
@@ -211,6 +217,71 @@ fun ColumnScope.PortraitPlayerWatchDeck(
                         if (!fastStart) "Fast-Start 500ms buffer enabled" else "Standard 1500ms buffer enabled",
                         Toast.LENGTH_SHORT,
                     ).show()
+                }
+            }
+        }
+
+        // Live Server Health Indicator
+        item(key = "server_health") {
+            val bufSec = (diag.bufferedAheadMs / 1000L).toInt()
+            val mbps = if (diag.bitrate > 0) "%.1f Mbps".format(diag.bitrate / 1_000_000.0) else null
+            val resLabel = when {
+                diag.height >= 2100 -> "4K"
+                diag.height >= 1400 -> "1440p"
+                diag.height >= 1000 -> "1080p"
+                diag.height >= 700 -> "720p"
+                diag.height > 0 -> "${diag.height}p"
+                else -> null
+            }
+            val (healthLabel, dotColor) = when {
+                diag.error != null -> "Unstable" to Color(0xFFEF4444)
+                diag.state == "BUFFERING" && bufSec < 2 -> "Fetching" to Color(0xFFF59E0B)
+                diag.state == "BUFFERING" || diag.rebufferCount >= 2 || (diag.firstFrame && bufSec in 1..3) ->
+                    "Fair" to Color(0xFFF59E0B)
+                diag.state == "READY" || diag.firstFrame -> "Healthy" to Color(0xFF22C55E)
+                else -> "Connecting" to Color(0xFF60A5FA)
+            }
+            val metrics = listOfNotNull(
+                resLabel,
+                mbps,
+                if (diag.firstFrame || bufSec > 0) "+${bufSec}s buf" else null,
+                if (diag.rebufferCount > 0) "${diag.rebufferCount} stalls" else if (diag.firstFrame) "0 stalls" else null,
+            ).joinToString(" · ")
+
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = cardBg,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, borderColor, RoundedCornerShape(16.dp)),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(9.dp)
+                            .clip(CircleShape)
+                            .background(dotColor),
+                    )
+                    Text(
+                        text = "Server $healthLabel",
+                        color = primaryText,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    if (metrics.isNotBlank()) {
+                        Text(
+                            text = metrics,
+                            color = secondaryText,
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
         }

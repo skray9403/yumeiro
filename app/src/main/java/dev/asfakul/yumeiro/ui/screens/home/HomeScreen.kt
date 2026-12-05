@@ -464,17 +464,19 @@ private fun GoogleTvHeroCarousel(
                     )
                 }
 
-                // Top status-bar scrim + smooth bottom fade into exact page background
+                // Top status-bar scrim + high-contrast dark bottom scrim so title, meta, Watch pill & dots
+                // stay 100% legible in both Light and Dark modes (matching Google TV hero contrast).
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                0.0f to Color.Black.copy(alpha = 0.42f),
+                                0.0f to Color.Black.copy(alpha = 0.45f),
                                 0.22f to Color.Transparent,
-                                0.50f to Color.Black.copy(alpha = 0.35f),
-                                0.78f to pageBg.copy(alpha = 0.90f),
-                                1.0f to pageBg,
+                                0.46f to Color(0xFF0E1015).copy(alpha = 0.35f),
+                                0.74f to Color(0xFF0E1015).copy(alpha = 0.84f),
+                                0.94f to Color(0xFF0E1015).copy(alpha = 0.95f),
+                                1.0f to Color(0xFF0E1015),
                             )
                         )
                 )
@@ -527,7 +529,7 @@ private fun GoogleTvHeroCarousel(
                             onClick = { onOpenDetail(item) },
                             shape = CircleShape,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFF3F4F6),
+                                containerColor = Color.White,
                                 contentColor = Color(0xFF14161A),
                             ),
                             contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp),

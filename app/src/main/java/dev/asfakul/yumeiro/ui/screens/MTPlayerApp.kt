@@ -81,6 +81,7 @@ fun MTPlayerApp(viewModel: MainViewModel) {
     val motion by ThemeSettings.motion.collectAsState()
     var activeTab by remember { mutableStateOf(Screen.Home.route) }
     var activeDetailItem by remember { mutableStateOf<OnlineItem?>(null) }
+    var pendingSearchQuery by remember { mutableStateOf("") }
     var settingsInSubpage by remember { mutableStateOf(false) }
     val subStack = remember { mutableStateListOf<String>() }
     var lastStackDepth by remember { mutableIntStateOf(0) }
@@ -204,7 +205,14 @@ fun MTPlayerApp(viewModel: MainViewModel) {
                             onOpenDetail = { activeDetailItem = it },
                         )
                         Screen.Library.route -> YumeiroWatchlistScreen(
-                            onOpenSearch = { pushSub(Screen.Search.route) },
+                            onOpenSearch = {
+                                pendingSearchQuery = ""
+                                pushSub(Screen.Search.route)
+                            },
+                            onSearchTitle = { title ->
+                                pendingSearchQuery = title
+                                pushSub(Screen.Search.route)
+                            },
                             onOpenOnline = { pushSub("online") },
                             onOpenDetail = { activeDetailItem = it },
                         )
@@ -236,10 +244,11 @@ fun MTPlayerApp(viewModel: MainViewModel) {
                     Box(predictiveModifier) {
                         when {
                             sub == Screen.Search.route -> UniversalSearchScreen(
-                                onBack = popSub,
+                                onBack = { pendingSearchQuery = ""; popSub() },
                                 onOpenSources = { pushSub("sources") },
                                 onOpenOnline = { pushSub("online") },
                                 onOpenDetail = { activeDetailItem = it },
+                                initialQuery = pendingSearchQuery,
                             )
                             sub == "live_tv" -> StreamScreen(
                                 modifier = Modifier.statusBarsPadding(),

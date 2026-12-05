@@ -35,6 +35,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
@@ -1192,14 +1194,21 @@ private fun VideoPlayerModalContent(
             }
 
             override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                if (videoSize.width > 0 && videoSize.height > 0) {
+                    chrome.videoWidth = videoSize.width
+                    chrome.videoHeight = videoSize.height
+                    chrome.pixelRatio = videoSize.pixelWidthHeightRatio.takeIf { it > 0f } ?: 1f
+                }
                 dev.asfakul.yumeiro.player.PlaybackDiagnostics.update { it.copy(width = videoSize.width, height = videoSize.height) }
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_READY) dev.asfakul.yumeiro.player.StartTimeline.mark("player ready")
-                dev.asfakul.yumeiro.player.PlaybackDiagnostics.update {
-                    it.copy(state = when (playbackState) { Player.STATE_BUFFERING -> "BUFFERING"; Player.STATE_READY -> "READY"; Player.STATE_ENDED -> "ENDED"; else -> "IDLE" },
-                        positionMs = exoPlayer.currentPosition)
+                dev.asfakul.yumeiro.player.PlaybackDiagnostics.update { prev ->
+                    val nextState = when (playbackState) { Player.STATE_BUFFERING -> "BUFFERING"; Player.STATE_READY -> "READY"; Player.STATE_ENDED -> "ENDED"; else -> "IDLE" }
+                    val rebuf = if (playbackState == Player.STATE_BUFFERING && prev.firstFrame && prev.state != "BUFFERING") prev.rebufferCount + 1 else prev.rebufferCount
+                    val ahead = (exoPlayer.bufferedPosition - exoPlayer.currentPosition).coerceAtLeast(0L)
+                    prev.copy(state = nextState, positionMs = exoPlayer.currentPosition, bufferedAheadMs = ahead, rebufferCount = rebuf)
                 }
                 isBuffering = playbackState == Player.STATE_BUFFERING
                 isEnded = playbackState == Player.STATE_ENDED
@@ -1453,6 +1462,10 @@ private fun VideoPlayerModalContent(
                 if (++ticks % 20 == 0) {
                     currentOnProgressUpdate(video.id, currentPositionMs, durationMs)
                 }
+                if (ticks % 4 == 0) {
+                    val ahead = (exoPlayer.bufferedPosition - exoPlayer.currentPosition).coerceAtLeast(0L)
+                    dev.asfakul.yumeiro.player.PlaybackDiagnostics.update { it.copy(bufferedAheadMs = ahead, positionMs = pos) }
+                }
             }
             // 250 ms (was 500 ms): the thumb moved in visible half-second steps. Round 2: only
             // while the seek bar is on screen; 1 s when hidden, slower again when the phone is warm.
@@ -1461,7 +1474,7 @@ private fun VideoPlayerModalContent(
     }
 
     // Auto-hide controls timer (3.5 seconds)
-    val isAnyDialogOpen = chrome.showSleepSheet || chrome.showEnhanceSheet || chrome.showQualityDialog || chrome.showSpeedDialog || chrome.showAspectRatioDialog || chrome.showAudioTrackDialog || chrome.showSubtitleDialog || chrome.showSubtitleStyleDialog || chrome.showVideoInfoDialog || playerError != null
+    val isAnyDialogOpen = chrome.showMoreMenu || chrome.showSleepSheet || chrome.showEnhanceSheet || chrome.showQualityDialog || chrome.showSpeedDialog || chrome.showAspectRatioDialog || chrome.showAudioTrackDialog || chrome.showSubtitleDialog || chrome.showSubtitleStyleDialog || chrome.showVideoInfoDialog || playerError != null
     // Remote / keyboard (TV, Fire TV, Bluetooth keyboards): every key press keeps the controls up
     // a little longer, so walking along the buttons never races the auto-hide.
     val tvLayout = false
@@ -1723,22 +1736,71 @@ private fun VideoPlayerModalContent(
             .testTag("video_player_root")
     ) {
         if (verticalMode) Box(Modifier.size(1.dp).testTag("video_vertical_mode"))
-        // Pure Jetpack Compose Media3 PlayerSurface (zero XML PlayerView)
+        // Pure Jetpack Compose Media3 PlayerSurface with true aspect-ratio & resizeMode math
         val useSurface = usesSurfaceRenderer()
         val z = if (docked || hideChrome) dev.asfakul.yumeiro.player.VideoZoom.State() else videoZoom
-        androidx.media3.ui.compose.PlayerSurface(
-            player = exoPlayer,
-            surfaceType = if (useSurface) androidx.media3.ui.compose.SURFACE_TYPE_SURFACE_VIEW else androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW,
+        androidx.compose.foundation.layout.BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = z.scale
-                    scaleY = z.scale
-                    translationX = z.offsetX
-                    translationY = z.offsetY
-                    rotationZ = if (useSurface) 0f else chrome.rotation.toFloat()
+                .clipToBounds(),
+            contentAlignment = Alignment.Center,
+        ) {
+            val vw = chrome.videoWidth.takeIf { it > 0 } ?: activeVideoFormat?.width?.takeIf { it > 0 } ?: video.width
+            val vh = chrome.videoHeight.takeIf { it > 0 } ?: activeVideoFormat?.height?.takeIf { it > 0 } ?: video.height
+            val cw = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+            val ch = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            val videoAspect = if (vw > 0 && vh > 0) (vw.toFloat() * chrome.pixelRatio) / vh.toFloat() else (cw / ch)
+            val containerAspect = cw / ch
+
+            val surfaceModifier = when (resizeMode) {
+                AspectRatioFrameLayout.RESIZE_MODE_FILL -> Modifier.fillMaxSize()
+                AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> {
+                    val targetW: Float
+                    val targetH: Float
+                    if (videoAspect > containerAspect) {
+                        targetH = ch
+                        targetW = ch * videoAspect
+                    } else {
+                        targetW = cw
+                        targetH = cw / videoAspect
+                    }
+                    with(density) { Modifier.requiredSize(targetW.toDp(), targetH.toDp()) }
                 }
-        )
+                AspectRatioFrameLayout.RESIZE_MODE_FIXED_WIDTH -> {
+                    if (vw > 0 && vh > 0) {
+                        with(density) { Modifier.requiredSize((vw * chrome.pixelRatio).toDp(), vh.toDp()) }
+                    } else {
+                        Modifier.fillMaxSize()
+                    }
+                }
+                else -> { // RESIZE_MODE_FIT (letterbox / pillarbox preserving true aspect ratio)
+                    val targetW: Float
+                    val targetH: Float
+                    if (videoAspect > containerAspect) {
+                        targetW = cw
+                        targetH = cw / videoAspect
+                    } else {
+                        targetH = ch
+                        targetW = ch * videoAspect
+                    }
+                    with(density) { Modifier.size(targetW.toDp(), targetH.toDp()) }
+                }
+            }
+
+            androidx.media3.ui.compose.PlayerSurface(
+                player = exoPlayer,
+                surfaceType = if (useSurface) androidx.media3.ui.compose.SURFACE_TYPE_SURFACE_VIEW else androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW,
+                modifier = surfaceModifier
+                    .graphicsLayer {
+                        scaleX = z.scale
+                        scaleY = z.scale
+                        translationX = z.offsetX
+                        translationY = z.offsetY
+                        rotationZ = if (useSurface) 0f else chrome.rotation.toFloat()
+                    }
+            )
+        }
 
         // Gesture Overlay Layer (handles Taps, Double Taps, Horizontal Scrub, Vertical Brightness & Volume)
         if (!hideChrome) {
@@ -1950,15 +2012,34 @@ private fun VideoPlayerModalContent(
             }
         }
 
-        // Buffering Indicator
-        if (isBuffering && playerError == null) {
-            CircularProgressIndicator(
+        // Live Fetching / Buffering Status Pill (covers both buffering and pause->resume reconnect gap)
+        val isFetchingStream = ((wantsPlay && !isPlaying && !isEnded) || isBuffering) && playerError == null
+        if (isFetchingStream) {
+            androidx.compose.material3.Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = Color(0xD912151C),
                 modifier = Modifier
-                    .size(54.dp)
-                    .align(Alignment.Center),
-                color = SpotifyGreen,
-                strokeWidth = 3.dp
-            )
+                    .align(Alignment.Center)
+                    .testTag("video_fetching_pill"),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        color = SpotifyGreen,
+                        strokeWidth = 2.4.dp,
+                    )
+                    Text(
+                        text = if (isBuffering || !startedOnce) "Fetching stream…" else "Resuming…",
+                        color = Color(0xFFF4F6FA),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
         }
 
         // On-screen HUD Overlays
@@ -2109,6 +2190,10 @@ private fun VideoPlayerModalContent(
                     rotationDegrees = chrome.rotation,
                     onRotateClick = { rotateVideo(dev.asfakul.yumeiro.player.VideoRotation.next(chrome.rotation)) },
                     onRotateReset = { rotateVideo(0) },
+                    onMoreMenuClick = { overflow ->
+                        chrome.moreMenuOverflow = overflow
+                        chrome.showMoreMenu = true
+                    },
                 )
 
                 // Round 13: Settings → Player → Player info overlay ("Stats for nerds").
@@ -2263,6 +2348,54 @@ private fun VideoPlayerModalContent(
 
         // Round 9: the pickers follow the user's theme (light or dark) instead of a fixed dark
         // sheet, so the player's popups match the rest of the app.
+        if (chrome.showMoreMenu) {
+            val moreQualityLabel = run {
+                val h = activeVideoFormat?.let { f -> minOf(f.width, f.height).takeIf { f.width > 0 && f.height > 0 } }
+                when {
+                    qualityList.size > 1 -> selectedQuality?.label ?: h?.let { "Auto · ${it}p" } ?: "Auto"
+                    altQualities.isNotEmpty() -> altQualities.firstOrNull { it.alt?.current == true }?.label ?: "Quality"
+                    h != null -> dev.asfakul.yumeiro.player.QualityEngine.label(dev.asfakul.yumeiro.player.QualityEngine.snap(h))
+                    else -> null
+                }
+            }
+            VideoPlayerMoreMenuSheet(
+                overflow = chrome.moreMenuOverflow,
+                qualityLabel = moreQualityLabel,
+                currentSpeed = currentSpeed,
+                captionsOn = !isSubtitlesDisabled,
+                sleepLabel = sleepLabel,
+                onDismiss = { chrome.showMoreMenu = false },
+                onQualityClick = { chrome.showQualityDialog = true },
+                onAudioTrackClick = { chrome.showAudioTrackDialog = true },
+                onCaptionsToggle = { setCaptionsEnabled(isSubtitlesDisabled) },
+                onSubtitleClick = { chrome.showSubtitleDialog = true },
+                onSpeedClick = { chrome.showSpeedDialog = true },
+                onAspectRatioClick = { chrome.showAspectRatioDialog = true },
+                onPipClick = {
+                    isControlsVisible = false
+                    val w = activeVideoFormat?.width?.takeIf { it > 0 } ?: video.width
+                    val h = activeVideoFormat?.height?.takeIf { it > 0 } ?: video.height
+                    val ok = activity?.let { PipController.enter(it, w, h, isPlaying) } == true
+                    if (!ok) dev.asfakul.yumeiro.ui.components.AppMessages.error(context, "Picture-in-picture isn't available right now")
+                },
+                onInfoClick = { chrome.showVideoInfoDialog = true },
+                onLockClick = {
+                    isScreenLocked = true
+                    isControlsVisible = false
+                    chrome.isLockedUnlockPillVisible = true
+                    coroutineScope.launch {
+                        delay(3000L)
+                        chrome.isLockedUnlockPillVisible = false
+                    }
+                },
+                onSleepTimerClick = { chrome.showSleepSheet = true },
+                enhanceLabel = enhanceLabel,
+                onEnhanceClick = { chrome.showEnhanceSheet = true },
+                rotationDegrees = chrome.rotation,
+                onRotateClick = { rotateVideo(dev.asfakul.yumeiro.player.VideoRotation.next(chrome.rotation)) },
+                onRotateReset = { rotateVideo(0) },
+            )
+        }
         dev.asfakul.yumeiro.ui.theme.AppThemeLayer {
         if (chrome.showQualityDialog && qualityList.size <= 1) {
             val h = activeVideoFormat?.let { f -> minOf(f.width, f.height).takeIf { f.width > 0 && f.height > 0 } }
@@ -2571,6 +2704,11 @@ internal class PlayerChromeState {
     var showSubtitleStyleDialog by mutableStateOf(false)
     var showOnlineSubtitleDialog by mutableStateOf(false)
     var showQualityDialog by mutableStateOf(false)
+    var showMoreMenu by mutableStateOf(false)
+    var moreMenuOverflow by mutableStateOf<List<dev.asfakul.yumeiro.player.VideoPrefs.Control>>(emptyList())
+    var videoWidth by mutableIntStateOf(0)
+    var videoHeight by mutableIntStateOf(0)
+    var pixelRatio by mutableFloatStateOf(1f)
     var showSleepSheet by mutableStateOf(false)
     var showEnhanceSheet by mutableStateOf(false)
     var isScrubHUDVisible by mutableStateOf(false)

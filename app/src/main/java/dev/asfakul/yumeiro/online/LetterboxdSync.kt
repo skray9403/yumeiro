@@ -1,0 +1,184 @@
+/*
+ * Yumeiro — Copyright (C) 2026 siamform
+ * Licensed under the GNU General Public License v3.0 or later. See LICENSE and TRADEMARKS.md.
+ */
+package dev.asfakul.yumeiro.online
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
+
+/**
+ * One-way public Letterboxd Watchlist sync (Letterboxd -> Yumeiro Watchlist).
+ * No API key or login required: pulls public https://letterboxd.com/<username>/watchlist/ pages
+ * and saves each film into [OnlineBookmarks] under api = "Letterboxd".
+ */
+object LetterboxdSync {
+    const val API_NAME = "Letterboxd"
+    private const val PREFS = "yumeiro_letterboxd_sync"
+    private const val KEY_USER = "username"
+    private const val KEY_LAST_SYNC = "last_sync_ms"
+    private const val KEY_LAST_COUNT = "last_count"
+
+    data class State(
+        val username: String = "",
+        val syncing: Boolean = false,
+        val lastSyncMs: Long = 0L,
+        val lastCount: Int = 0,
+        val error: String? = null,
+    )
+
+    private val _state = MutableStateFlow(State())
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    @Volatile private var initialized = false
+
+    private val client by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(12, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .build()
+    }
+
+    private val FILM_CONTAINER_RX = Regex(
+        """<li[^>]*class="[^"]*poster-container[^"]*"[^>]*>(.*?)</li>""",
+        setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
+    )
+    private val DATA_ATTR_FILM_NAME = Regex("""data-film-name="([^"]+)"""")
+    private val DATA_ATTR_ITEM_NAME = Regex("""data-item-name="([^"]+)"""")
+    private val DATA_ATTR_SLUG = Regex("""data-film-slug="([^"]+)"""")
+    private val DATA_ATTR_TARGET = Regex("""data-target-link="/film/([^/"]+)/?"""")
+    private val IMG_ALT_RX = Regex("""<img[^>]*alt="([^"]+)"""")
+    private val IMG_SRC_RX = Regex("""<img[^>]*\b(?:data-src|src)="(https://[^"]+\.(?:jpg|jpeg|png|webp)[^"]*)"""")
+
+    fun init(context: Context) {
+        if (initialized) return
+        initialized = true
+        val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        _state.value = State(
+            username = p.getString(KEY_USER, "").orEmpty(),
+            lastSyncMs = p.getLong(KEY_LAST_SYNC, 0L),
+            lastCount = p.getInt(KEY_LAST_COUNT, 0),
+        )
+    }
+
+    fun clear(context: Context) {
+        val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        p.edit().clear().apply()
+        _state.value = State()
+    }
+
+    private fun unescapeHtml(raw: String): String = raw
+        .replace("&amp;", "&")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&apos;", "'")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .trim()
+
+    internal data class ParsedFilm(
+        val title: String,
+        val slug: String,
+        val posterUrl: String?,
+    )
+
+    internal fun parseWatchlistHtml(html: String): List<ParsedFilm> {
+        val out = LinkedHashMap<String, ParsedFilm>()
+        for (match in FILM_CONTAINER_RX.findAll(html)) {
+            val block = match.groupValues[1]
+            val slug = DATA_ATTR_SLUG.find(block)?.groupValues?.get(1)
+                ?: DATA_ATTR_TARGET.find(block)?.groupValues?.get(1)
+                ?: continue
+            val rawName = DATA_ATTR_FILM_NAME.find(block)?.groupValues?.get(1)
+                ?: DATA_ATTR_ITEM_NAME.find(block)?.groupValues?.get(1)
+                ?: IMG_ALT_RX.find(block)?.groupValues?.get(1)
+                ?: slug.replace('-', ' ').replaceFirstChar { it.uppercase() }
+            val title = unescapeHtml(rawName)
+            if (title.isBlank()) continue
+            val poster = IMG_SRC_RX.find(block)?.groupValues?.get(1)
+                ?.takeIf { !it.contains("empty-poster", ignoreCase = true) }
+            out.putIfAbsent(slug, ParsedFilm(title = title, slug = slug, posterUrl = poster))
+        }
+        return out.values.toList()
+    }
+
+    suspend fun sync(context: Context, usernameRaw: String): Result<Int> {
+        val appCtx = context.applicationContext
+        init(appCtx)
+        val username = usernameRaw.trim().removePrefix("@").lowercase()
+        if (username.isBlank()) {
+            return Result.failure(IllegalArgumentException("Enter a Letterboxd username"))
+        }
+        _state.value = _state.value.copy(username = username, syncing = true, error = null)
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                val films = LinkedHashMap<String, ParsedFilm>()
+                for (page in 1..3) {
+                    val url = if (page == 1) {
+                        "https://letterboxd.com/$username/watchlist/"
+                    } else {
+                        "https://letterboxd.com/$username/watchlist/page/$page/"
+                    }
+                    val req = Request.Builder()
+                        .url(url)
+                        .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
+                        .header("Accept", "text/html,application/xhtml+xml")
+                        .build()
+                    client.newCall(req).execute().use { resp ->
+                        if (resp.code == 404 && page == 1) {
+                            error("User \"$username\" not found or watchlist is private")
+                        }
+                        if (!resp.isSuccessful) {
+                            if (page == 1) error("Letterboxd returned HTTP ${resp.code}")
+                            return@use
+                        }
+                        val body = resp.body?.string().orEmpty()
+                        val parsed = parseWatchlistHtml(body)
+                        if (parsed.isEmpty()) break
+                        val before = films.size
+                        parsed.forEach { films.putIfAbsent(it.slug, it) }
+                        if (films.size == before) break
+                    }
+                }
+                OnlineBookmarks.ensureLoaded(appCtx)
+                films.values.forEach { film ->
+                    val item = OnlineItem(
+                        name = film.title,
+                        url = "https://letterboxd.com/film/${film.slug}/",
+                        api = API_NAME,
+                        posterUrl = film.posterUrl,
+                        type = "Movie",
+                    )
+                    OnlineBookmarks.save(appCtx, item, OnlineBookmarks.Status.PLAN)
+                }
+                val now = System.currentTimeMillis()
+                appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putString(KEY_USER, username)
+                    .putLong(KEY_LAST_SYNC, now)
+                    .putInt(KEY_LAST_COUNT, films.size)
+                    .apply()
+                _state.value = State(
+                    username = username,
+                    syncing = false,
+                    lastSyncMs = now,
+                    lastCount = films.size,
+                    error = null,
+                )
+                films.size
+            }.onFailure { err ->
+                _state.value = _state.value.copy(
+                    syncing = false,
+                    error = err.message ?: "Letterboxd sync failed",
+                )
+            }
+        }
+    }
+}

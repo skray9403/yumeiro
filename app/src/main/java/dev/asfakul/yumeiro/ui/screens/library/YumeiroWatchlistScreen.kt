@@ -56,7 +56,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import android.widget.Toast
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import dev.asfakul.yumeiro.online.LetterboxdSync
 import dev.asfakul.yumeiro.online.OnlineBookmarks
+import kotlinx.coroutines.launch
 import dev.asfakul.yumeiro.online.OnlineHistory
 import dev.asfakul.yumeiro.online.OnlineItem
 import dev.asfakul.yumeiro.online.download.DownloaderPrefs
@@ -69,6 +79,7 @@ import dev.asfakul.yumeiro.ui.theme.rememberArtBrush
 @Composable
 fun YumeiroWatchlistScreen(
     onOpenSearch: () -> Unit,
+    onSearchTitle: (String) -> Unit = { onOpenSearch() },
     onOpenOnline: () -> Unit = {},
     onOpenDetail: (OnlineItem) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -84,13 +95,18 @@ fun YumeiroWatchlistScreen(
     val bookmarks by OnlineBookmarks.items.collectAsState()
     val history by OnlineHistory.entries.collectAsState()
     val downloaderPkg by DownloaderPrefs.selectedPkg.collectAsState()
+    val lbState by LetterboxdSync.state.collectAsState()
+    val scope = rememberCoroutineScope()
 
-    var activeTab by remember { mutableIntStateOf(0) } // 0 = Watchlist, 1 = Up Next, 2 = ADM Hook
+    var activeTab by remember { mutableIntStateOf(0) } // 0 = Watchlist, 1 = Up Next, 2 = Downloader
+    var showLetterboxdDialog by remember { mutableStateOf(false) }
+    var lbInput by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         OnlineBookmarks.ensureLoaded(appCtx)
         OnlineHistory.ensureLoaded(appCtx)
         DownloaderPrefs.init(appCtx)
+        LetterboxdSync.init(appCtx)
     }
 
     val pageBg = MaterialTheme.colorScheme.background
@@ -116,7 +132,7 @@ fun YumeiroWatchlistScreen(
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
-                        "Watchlist, episode tracking & ADM downloads",
+                        "Watchlist, Letterboxd sync & Ketch / ADM downloads",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -125,7 +141,7 @@ fun YumeiroWatchlistScreen(
 
             item(key = "lib_tabs") {
                 YumeiroSplitButtonGroup(
-                    labels = listOf("Watchlist (${bookmarks.size})", "Up Next (${history.size})", "ADM Hook"),
+                    labels = listOf("Watchlist (${bookmarks.size})", "Up Next (${history.size})", "Downloader"),
                     selectedIndex = activeTab,
                     onSelect = { activeTab = it },
                 )
@@ -133,6 +149,83 @@ fun YumeiroWatchlistScreen(
 
             when (activeTab) {
                 0 -> {
+                    item(key = "letterboxd_sync_card") {
+                        Surface(
+                            shape = RoundedCornerShape(22.dp),
+                            color = cardBg,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(22.dp))
+                                .clickable {
+                                    lbInput = lbState.username
+                                    showLetterboxdDialog = true
+                                },
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(if (palette.isDark) Color(0xFF1F3329) else Color(0xFFD8F3DC)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (lbState.syncing) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(18.dp),
+                                            strokeWidth = 2.dp,
+                                            color = if (palette.isDark) Color(0xFF86EFAC) else Color(0xFF1B5E20),
+                                        )
+                                    } else {
+                                        Icon(
+                                            Icons.Outlined.Sync,
+                                            contentDescription = null,
+                                            tint = if (palette.isDark) Color(0xFF86EFAC) else Color(0xFF1B5E20),
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (lbState.username.isBlank()) "Sync Letterboxd Watchlist" else "Letterboxd · @${lbState.username}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Text(
+                                        text = when {
+                                            lbState.syncing -> "Pulling public watchlist…"
+                                            lbState.error != null -> lbState.error!!
+                                            lbState.lastCount > 0 -> "${lbState.lastCount} films synced · Tap to edit or refresh"
+                                            else -> "Import your public Letterboxd watchlist (no login needed)"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (lbState.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                if (lbState.username.isNotBlank() && !lbState.syncing) {
+                                    TextButton(
+                                        onClick = {
+                                            scope.launch {
+                                                val res = LetterboxdSync.sync(appCtx, lbState.username)
+                                                val msg = res.fold(
+                                                    onSuccess = { n -> "Synced $n films from Letterboxd" },
+                                                    onFailure = { e -> e.message ?: "Letterboxd sync failed" },
+                                                )
+                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                    ) {
+                                        Text("Sync")
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if (bookmarks.isEmpty()) {
                         item(key = "empty_wl") {
                             Surface(
@@ -162,7 +255,10 @@ fun YumeiroWatchlistScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .clip(RoundedCornerShape(16.dp))
-                                            .clickable { onOpenDetail(bm.toItem()) },
+                                            .clickable {
+                                                if (bm.api == LetterboxdSync.API_NAME) onSearchTitle(bm.name)
+                                                else onOpenDetail(bm.toItem())
+                                            },
                                         verticalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
                                         Box(
@@ -358,5 +454,53 @@ fun YumeiroWatchlistScreen(
             color = pageBg,
             modifier = Modifier.align(Alignment.TopCenter),
         )
+
+        if (showLetterboxdDialog) {
+            AlertDialog(
+                onDismissRequest = { showLetterboxdDialog = false },
+                title = { Text("Sync Letterboxd Watchlist", fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            "Enter your public Letterboxd username. Yumeiro will import your watchlist films and let you tap any title to search across your installed sources.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        OutlinedTextField(
+                            value = lbInput,
+                            onValueChange = { lbInput = it },
+                            label = { Text("Letterboxd username") },
+                            placeholder = { Text("e.g. davidehrlich") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = lbInput.isNotBlank() && !lbState.syncing,
+                        onClick = {
+                            val target = lbInput.trim()
+                            showLetterboxdDialog = false
+                            scope.launch {
+                                val res = LetterboxdSync.sync(appCtx, target)
+                                val msg = res.fold(
+                                    onSuccess = { n -> "Synced $n films from @$target" },
+                                    onFailure = { e -> e.message ?: "Letterboxd sync failed" },
+                                )
+                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                    ) {
+                        Text("Sync now")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showLetterboxdDialog = false }) {
+                        Text("Cancel")
+                    }
+                },
+            )
+        }
     }
 }

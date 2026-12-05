@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,9 +69,9 @@ fun YumeiroFloatingDock(
     val palette = LocalMtPalette.current
     val motion by ThemeSettings.motion.collectAsState()
 
-    val dockBg = if (palette.isDark) Color(0xEE1B1D22) else Color(0xF5F4F2EC)
-    val dockBorder = if (palette.isDark) Color.White.copy(alpha = 0.10f) else Color(0xFF171715).copy(alpha = 0.10f)
-    val fabIconColor = if (palette.isDark) Color(0xFFF3F4F6) else Color(0xFF171715)
+    // 100% opaque solid Material 3 dock surface (zero glassy alpha, zero border stroke)
+    val dockBg = if (palette.isDark) Color(0xFF1E2129) else Color(0xFFFFFFFF)
+    val fabIconColor = MaterialTheme.colorScheme.onSurface
 
     Box(
         modifier = modifier
@@ -86,16 +87,15 @@ fun YumeiroFloatingDock(
             Surface(
                 modifier = Modifier
                     .wrapContentWidth()
-                    .height(54.dp)
+                    .height(60.dp)
                     .testTag("yumeiro_floating_dock"),
                 shape = RoundedCornerShape(999.dp),
                 color = dockBg,
-                border = BorderStroke(1.dp, dockBorder),
-                shadowElevation = if (palette.isDark) 12.dp else 8.dp,
+                shadowElevation = if (palette.isDark) 10.dp else 6.dp,
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     bottomNavItems.forEach { item ->
@@ -119,7 +119,7 @@ fun YumeiroFloatingDock(
             )
             Surface(
                 modifier = Modifier
-                    .size(54.dp)
+                    .size(60.dp)
                     .graphicsLayer {
                         scaleX = fabScale
                         scaleY = fabScale
@@ -133,8 +133,7 @@ fun YumeiroFloatingDock(
                     .testTag("dock_search_fab"),
                 shape = CircleShape,
                 color = dockBg,
-                border = BorderStroke(1.dp, dockBorder),
-                shadowElevation = if (palette.isDark) 12.dp else 8.dp,
+                shadowElevation = if (palette.isDark) 10.dp else 6.dp,
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -166,9 +165,9 @@ private fun DockCapsuleItem(
         label = "dock_item_scale_${item.route}",
     )
 
-    val activePillBg = if (isDark) Color(0xFFE2E6DC) else Color(0xFF2F332B)
-    val activeContentColor = if (isDark) Color(0xFF141612) else Color.White
-    val inactiveContentColor = if (isDark) Color(0xFF9DA4B2) else Color(0xFF575650)
+    val activePillBg = MaterialTheme.colorScheme.secondaryContainer
+    val activeContentColor = MaterialTheme.colorScheme.onSecondaryContainer
+    val inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant
 
     val pillColor by animateColorAsState(
         targetValue = if (selected) activePillBg else Color.Transparent,
@@ -181,14 +180,14 @@ private fun DockCapsuleItem(
         label = "dock_content_color_${item.route}",
     )
     val hPad by animateDpAsState(
-        targetValue = if (selected) 15.dp else 11.dp,
+        targetValue = if (selected) 16.dp else 12.dp,
         animationSpec = YumeiroMotion.defaultSpatialSpec(motion),
         label = "dock_hpad_${item.route}",
     )
 
     Box(
         modifier = Modifier
-            .height(44.dp)
+            .height(48.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -209,7 +208,7 @@ private fun DockCapsuleItem(
                 imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
                 contentDescription = item.label,
                 tint = contentColor,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(22.dp),
             )
             AnimatedVisibility(
                 visible = selected,
@@ -223,7 +222,7 @@ private fun DockCapsuleItem(
                     Text(
                         text = item.label,
                         color = contentColor,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                     )

@@ -87,6 +87,7 @@ fun UniversalSearchScreen(
     onOpenSources: () -> Unit,
     onOpenOnline: () -> Unit,
     onOpenDetail: (OnlineItem) -> Unit = { onOpenOnline() },
+    initialQuery: String = "",
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -99,15 +100,10 @@ fun UniversalSearchScreen(
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 12 }
     }
 
-    var query by remember { mutableStateOf("") }
+    var query by remember(initialQuery) { mutableStateOf(initialQuery) }
     var searching by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<OnlineItem>>(emptyList()) }
     var searchJob by remember { mutableStateOf<Job?>(null) }
-
-    LaunchedEffect(Unit) {
-        ExtensionManager.ensureLoaded(context.applicationContext)
-        runCatching { focusRequester.requestFocus() }
-    }
 
     fun runSearch(raw: String) {
         val trimmed = raw.trim()
@@ -133,6 +129,15 @@ fun UniversalSearchScreen(
                 }
             }
             searching = false
+        }
+    }
+
+    LaunchedEffect(initialQuery) {
+        ExtensionManager.ensureLoaded(context.applicationContext)
+        if (initialQuery.isNotBlank()) {
+            runSearch(initialQuery)
+        } else {
+            runCatching { focusRequester.requestFocus() }
         }
     }
 

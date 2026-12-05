@@ -259,19 +259,18 @@ private fun iconFor(c: Category): ImageVector = when (c) {
 private data class BadgeColors(val lightBg: Color, val lightFg: Color, val darkBg: Color, val darkFg: Color)
 
 private fun badgeColorsFor(c: Category): BadgeColors = when (c) {
-    Category.PROFILES -> BadgeColors(Color(0xFFEFE8D5), Color(0xFF5D4D28), Color(0xFF342E22), Color(0xFFD8C79E))
-    Category.STATS -> BadgeColors(Color(0xFFE6E8E4), Color(0xFF3C423B), Color(0xFF282B28), Color(0xFFC2C8BF))
-    Category.SOURCES -> BadgeColors(Color(0xFFDCE9EE), Color(0xFF264A57), Color(0xFF213036), Color(0xFFA7C8D4))
-    Category.LIVE_TV -> BadgeColors(Color(0xFFDDE8EE), Color(0xFF29485A), Color(0xFF212E36), Color(0xFFA8C6D6))
-    Category.DOWNLOADS -> BadgeColors(Color(0xFFE2E6F2), Color(0xFF33446B), Color(0xFF252A38), Color(0xFFB5C1DF))
-    Category.PLAYER -> BadgeColors(Color(0xFFEEE2EA), Color(0xFF5F3550), Color(0xFF33262E), Color(0xFFD9B6CB))
-    Category.VIDEO_QUALITY -> BadgeColors(Color(0xFFEDE2E8), Color(0xFF5D374B), Color(0xFF32252C), Color(0xFFD6B5C6))
-    Category.SUBTITLES -> BadgeColors(Color(0xFFECE2EE), Color(0xFF55365C), Color(0xFF302633), Color(0xFFD1B7D6))
-    Category.APPEARANCE -> BadgeColors(Color(0xFFF0E5DA), Color(0xFF63452A), Color(0xFF362C22), Color(0xFFDEC1A4))
-    Category.MOTION -> BadgeColors(Color(0xFFEFE6DC), Color(0xFF60462C), Color(0xFF352C23), Color(0xFFDBC2A7))
-    Category.NOTIFICATIONS -> BadgeColors(Color(0xFFEEE3E8), Color(0xFF5E384A), Color(0xFF33272D), Color(0xFFD7B7C5))
-    Category.NETWORK -> BadgeColors(Color(0xFFDDE9EB), Color(0xFF294B52), Color(0xFF213033), Color(0xFFA9C9CF))
-    else -> BadgeColors(Color(0xFFE7E8E5), Color(0xFF3F433E), Color(0xFF292B29), Color(0xFFC2C6C0))
+    Category.SOURCES, Category.LIVE_TV, Category.NETWORK ->
+        BadgeColors(Color(0xFFC2E7FF), Color(0xFF004A77), Color(0xFF004A77), Color(0xFFC2E7FF))
+    Category.DOWNLOADS, Category.LIBRARY ->
+        BadgeColors(Color(0xFFD3E3FD), Color(0xFF0842A0), Color(0xFF0842A0), Color(0xFFD3E3FD))
+    Category.PLAYER, Category.VIDEO_QUALITY, Category.SUBTITLES, Category.NOTIFICATIONS ->
+        BadgeColors(Color(0xFFFFD6EC), Color(0xFF8C1D56), Color(0xFF6E1442), Color(0xFFFFD6EC))
+    Category.APPEARANCE, Category.MOTION ->
+        BadgeColors(Color(0xFFFFDCC2), Color(0xFF7A3E00), Color(0xFF5E3000), Color(0xFFFFDCC2))
+    Category.PROFILES, Category.BACKUP ->
+        BadgeColors(Color(0xFFFFE599), Color(0xFF6B4F00), Color(0xFF523C00), Color(0xFFFFE599))
+    else ->
+        BadgeColors(Color(0xFFE6E6E2), Color(0xFF3C4043), Color(0xFF2C3036), Color(0xFFD5D8DC))
 }
 
 @Composable
@@ -291,8 +290,8 @@ private fun GoogleSettingsRow(
         animationSpec = YumeiroMotion.fastSpatialSpec(motion),
         label = "gsetPress",
     )
-    val rowBg = if (palette.isDark) Color(0xEB1B1E27) else Color(0xF5FFFFFF)
-    val borderColor = if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
+    // 100% opaque solid Material 3 card (Google Android 16 Settings style, zero glassy alpha or borders)
+    val rowBg = if (palette.isDark) Color(0xFF1C1F26) else Color(0xFFFFFFFF)
 
     Surface(
         shape = shape,
@@ -300,7 +299,6 @@ private fun GoogleSettingsRow(
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
-            .border(1.dp, borderColor, shape)
             .clip(shape)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .testTag("settings_cat_${category.name.lowercase()}"),
@@ -360,10 +358,11 @@ private fun SettingsHome(
 
     LaunchedEffect(Unit) { DownloaderPrefs.init(context.applicationContext) }
 
-    val pillBg = if (palette.isDark) Color.White.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.80f)
-    val pillBorder = if (palette.isDark) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.06f)
+    val pillBg = if (palette.isDark) Color(0xFF1C1F26) else Color(0xFFFFFFFF)
+    val pillBorder = Color.Transparent
 
-    val pageBg = MaterialTheme.colorScheme.background
+    // Solid warm-neutral M3 canvas so pure-white grouped cards stand out cleanly with zero borders
+    val pageBg = if (palette.isDark) Color(0xFF111318) else Color(0xFFF2F1EC)
     val listState = rememberLazyListState()
     val scrolled by remember {
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 14 }
@@ -378,7 +377,7 @@ private fun SettingsHome(
             .navigationBarsPadding()
             .testTag("settings_screen_root"),
         contentPadding = PaddingValues(start = 15.dp, end = 15.dp, top = 12.dp, bottom = 112.dp),
-        verticalArrangement = Arrangement.spacedBy(2.5.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         item(key = "gset_header") {
             Row(
@@ -393,8 +392,7 @@ private fun SettingsHome(
                                 .size(40.dp)
                                 .clip(CircleShape)
                                 .background(pillBg)
-                                .border(1.dp, pillBorder, CircleShape)
-                                .clickable(onClick = onBackClick)
+                                                                .clickable(onClick = onBackClick)
                                 .testTag("settings_back"),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -415,8 +413,7 @@ private fun SettingsHome(
                         .size(40.dp)
                         .clip(CircleShape)
                         .background(pillBg)
-                        .border(1.dp, pillBorder, CircleShape)
-                        .clickable { searchOpen = !searchOpen; if (!searchOpen) query = "" },
+                                                .clickable { searchOpen = !searchOpen; if (!searchOpen) query = "" },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(if (searchOpen) Icons.Default.Close else Icons.Default.Search, contentDescription = "Search settings", modifier = Modifier.size(20.dp))

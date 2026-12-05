@@ -62,6 +62,8 @@
     <!-- External download managers (Settings → Downloads → Download with): only these packages are
          looked up, so Yumeiro can list the ones installed without asking for all-apps visibility. -->
     <queries>
+        <package android:name="com.linroid.ketch.app" />
+        <package android:name="com.linroid.ketch.app.debug" />
         <package android:name="idm.internet.download.manager.plus" />
         <package android:name="idm.internet.download.manager" />
         <package android:name="idm.internet.download.manager.adm.lite" />

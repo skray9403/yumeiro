@@ -132,6 +132,7 @@ fun VideoPlayerTopBar(
     rotationDegrees: Int = 0,
     onRotateClick: () -> Unit = {},
     onRotateReset: () -> Unit = {},
+    onMoreMenuClick: ((List<dev.asfakul.yumeiro.player.VideoPrefs.Control>) -> Unit)? = null,
 ) {
     // OL-7: the buttons get exactly the room they use, at the trailing edge; the title takes the rest.
     val aligned = dev.asfakul.yumeiro.FeatureFlags.isOn(dev.asfakul.yumeiro.FeatureFlags.Flag.PLAYER_TOPBAR_ALIGN)
@@ -417,28 +418,47 @@ fun VideoPlayerTopBar(
                     }
                 }
                 }
-                VideoPlayerMoreMenu(
-                    overflow = split.overflow,
-                    qualityLabel = qualityLabel,
-                    currentSpeed = currentSpeed,
-                    captionsOn = captionsOn,
-                    sleepLabel = sleepLabel,
-                    onQualityClick = onQualityClick,
-                    onAudioTrackClick = onAudioTrackClick,
-                    onCaptionsToggle = onCaptionsToggle,
-                    onSubtitleClick = onSubtitleClick,
-                    onSpeedClick = onSpeedClick,
-                    onAspectRatioClick = onAspectRatioClick,
-                    onPipClick = onPipClick,
-                    onInfoClick = onInfoClick,
-                    onLockClick = onLockClick,
-                    onSleepTimerClick = onSleepTimerClick,
-                    enhanceLabel = enhanceLabel,
-                    onEnhanceClick = onEnhanceClick,
-                    rotationDegrees = rotationDegrees,
-                    onRotateClick = onRotateClick,
-                    onRotateReset = onRotateReset,
-                )
+                if (onMoreMenuClick != null) {
+                    IconButton(
+                        onClick = { onMoreMenuClick(split.overflow) },
+                        modifier = Modifier.minimumInteractiveComponentSize().testTag("video_more_btn")
+                    ) {
+                        Box {
+                            Icon(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = if (sleepLabel != null) "More options, sleep timer on" else "More options",
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            if (sleepLabel != null) Box(
+                                Modifier.align(Alignment.TopEnd).size(7.dp).clip(CircleShape).background(SpotifyGreen).testTag("video_sleep_dot")
+                            )
+                        }
+                    }
+                } else {
+                    VideoPlayerMoreMenu(
+                        overflow = split.overflow,
+                        qualityLabel = qualityLabel,
+                        currentSpeed = currentSpeed,
+                        captionsOn = captionsOn,
+                        sleepLabel = sleepLabel,
+                        onQualityClick = onQualityClick,
+                        onAudioTrackClick = onAudioTrackClick,
+                        onCaptionsToggle = onCaptionsToggle,
+                        onSubtitleClick = onSubtitleClick,
+                        onSpeedClick = onSpeedClick,
+                        onAspectRatioClick = onAspectRatioClick,
+                        onPipClick = onPipClick,
+                        onInfoClick = onInfoClick,
+                        onLockClick = onLockClick,
+                        onSleepTimerClick = onSleepTimerClick,
+                        enhanceLabel = enhanceLabel,
+                        onEnhanceClick = onEnhanceClick,
+                        rotationDegrees = rotationDegrees,
+                        onRotateClick = onRotateClick,
+                        onRotateReset = onRotateReset,
+                    )
+                }
             }
         }
     }
@@ -588,6 +608,134 @@ private fun VideoPlayerMoreMenu(
                     if (enhanceLabel != null) sheetRow("Anime4K", "video_anime4k_menu", androidx.compose.material.icons.Icons.Default.AutoFixHigh, enhanceLabel, onEnhanceClick)
                 }
             }
+        }
+    }
+}
+
+/**
+ * Hoisted overflow ModalBottomSheet rendered outside AnimatedVisibility(isControlsVisible)
+ * so the 3.5s auto-hide timer never unmounts or auto-closes the sheet.
+ */
+@Composable
+fun VideoPlayerMoreMenuSheet(
+    overflow: List<dev.asfakul.yumeiro.player.VideoPrefs.Control>,
+    qualityLabel: String?,
+    currentSpeed: Float,
+    captionsOn: Boolean,
+    sleepLabel: String?,
+    onDismiss: () -> Unit,
+    onQualityClick: () -> Unit,
+    onAudioTrackClick: () -> Unit,
+    onCaptionsToggle: () -> Unit,
+    onSubtitleClick: () -> Unit,
+    onSpeedClick: () -> Unit,
+    onAspectRatioClick: () -> Unit,
+    onPipClick: () -> Unit,
+    onInfoClick: () -> Unit,
+    onLockClick: () -> Unit,
+    onSleepTimerClick: () -> Unit,
+    enhanceLabel: String? = null,
+    onEnhanceClick: () -> Unit = {},
+    rotationDegrees: Int = 0,
+    onRotateClick: () -> Unit = {},
+    onRotateReset: () -> Unit = {},
+) {
+    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    val isLandscape = cfg.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val maxSheetHeight = if (isLandscape) {
+        (cfg.screenHeightDp.dp * 0.72f).coerceAtLeast(220.dp)
+    } else {
+        (cfg.screenHeightDp.dp - (cfg.screenWidthDp.dp * 9f / 16f) - 64.dp).coerceAtLeast(260.dp)
+    }
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF151821),
+        contentColor = Color.White,
+        modifier = Modifier.testTag("video_more_menu"),
+    ) {
+        @Composable
+        fun sheetRow(label: String, tag: String, icon: androidx.compose.ui.graphics.vector.ImageVector, trailing: String? = null, onClick: () -> Unit) {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = Color.White.copy(alpha = 0.07f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .clickable { onDismiss(); onClick() }
+                    .testTag(tag),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Icon(icon, contentDescription = null, tint = Color(0xFFE5B8D4), modifier = Modifier.size(22.dp))
+                    Text(
+                        text = label,
+                        color = Color(0xFFF4F6FA),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    trailing?.let {
+                        Text(
+                            text = it,
+                            color = Color(0xFFE5B8D4),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = maxSheetHeight)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                "Playback controls",
+                color = Color(0xFFF4F6FA),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+            )
+            overflow.forEach { c ->
+                when (c) {
+                    dev.asfakul.yumeiro.player.VideoPrefs.Control.QUALITY ->
+                        sheetRow("Quality", "video_quality_btn_menu", Icons.Default.HighQuality, qualityLabel, onQualityClick)
+                    dev.asfakul.yumeiro.player.VideoPrefs.Control.AUDIO ->
+                        sheetRow("Audio tracks", "video_audio_track_btn_menu", Icons.Default.Audiotrack, onClick = onAudioTrackClick)
+                    dev.asfakul.yumeiro.player.VideoPrefs.Control.SUBTITLES -> {
+                        sheetRow(if (captionsOn) "Turn captions off" else "Turn captions on", "video_cc_btn_menu",
+                            if (captionsOn) Icons.Default.ClosedCaptionDisabled else Icons.Default.ClosedCaption, onClick = onCaptionsToggle)
+                        sheetRow("Subtitles", "video_subtitle_btn_menu", Icons.Default.Subtitles, onClick = onSubtitleClick)
+                    }
+                    dev.asfakul.yumeiro.player.VideoPrefs.Control.SPEED ->
+                        sheetRow("Speed", "video_speed_btn_menu", Icons.Default.Speed, "${currentSpeed}x", onSpeedClick)
+                    dev.asfakul.yumeiro.player.VideoPrefs.Control.ASPECT ->
+                        sheetRow("Aspect ratio", "video_aspect_ratio_btn_menu", Icons.Default.AspectRatio, onClick = onAspectRatioClick)
+                    dev.asfakul.yumeiro.player.VideoPrefs.Control.PIP ->
+                        sheetRow("Picture-in-picture", "video_pip_btn_menu", Icons.Default.PictureInPicture, onClick = onPipClick)
+                    dev.asfakul.yumeiro.player.VideoPrefs.Control.INFO ->
+                        sheetRow("Video details & Stream health", "video_info_btn_menu", androidx.compose.material.icons.Icons.Outlined.Movie, onClick = onInfoClick)
+                    dev.asfakul.yumeiro.player.VideoPrefs.Control.LOCK ->
+                        sheetRow("Lock controls", "video_screen_lock_btn_menu", Icons.Default.LockOpen, onClick = onLockClick)
+                    dev.asfakul.yumeiro.player.VideoPrefs.Control.ROTATE ->
+                        sheetRow("Rotate video", "video_rotate_btn_menu", Icons.Default.Rotate90DegreesCw,
+                            if (rotationDegrees == 0) null else "${rotationDegrees}°", onRotateClick)
+                }
+            }
+            if (rotationDegrees != 0) sheetRow("Reset rotation", "video_rotate_reset_menu", Icons.Default.Rotate90DegreesCw, "${rotationDegrees}°", onRotateReset)
+            sheetRow("Sleep timer", "video_sleep_timer_menu", Icons.Default.Bedtime, sleepLabel, onSleepTimerClick)
+            if (enhanceLabel != null) sheetRow("Anime4K", "video_anime4k_menu", androidx.compose.material.icons.Icons.Default.AutoFixHigh, enhanceLabel, onEnhanceClick)
         }
     }
 }

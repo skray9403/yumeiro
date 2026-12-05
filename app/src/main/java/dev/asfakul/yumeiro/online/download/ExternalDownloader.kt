@@ -33,6 +33,8 @@ object ExternalDownloader {
 
     /** Known download managers (all have free versions on the Play Store / F-Droid). */
     val KNOWN = listOf(
+        App("com.linroid.ketch.app", "Ketch", hls = true),
+        App("com.linroid.ketch.app.debug", "Ketch (Debug)", hls = true),
         App("idm.internet.download.manager.plus", "1DM+", hls = true),
         App("idm.internet.download.manager", "1DM", hls = true),
         App("idm.internet.download.manager.adm.lite", "1DM Lite", hls = true),
