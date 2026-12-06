@@ -32,6 +32,9 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.runtime.mutableStateOf
+import coil.request.ImageRequest
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -48,7 +51,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -261,60 +263,81 @@ fun YumeiroWatchlistScreen(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 rowItems.forEach { bm ->
+                                    var resolvedArt by remember(bm.key, bm.posterUrl) { mutableStateOf(bm.posterUrl) }
+                                    if (resolvedArt.isNullOrBlank()) {
+                                        LaunchedEffect(bm.key) {
+                                            val art = dev.asfakul.yumeiro.online.ArtworkEnricher.enrich(
+                                                title = bm.name,
+                                                url = bm.url,
+                                                existingPoster = bm.posterUrl,
+                                                isSeries = false,
+                                            )
+                                            val picked = art.backdropUrl?.takeIf { it.isNotBlank() }
+                                                ?: art.posterUrl?.takeIf { it.isNotBlank() }
+                                            if (picked != null) resolvedArt = picked
+                                        }
+                                    }
                                     Column(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .clip(RoundedCornerShape(16.dp))
                                             .clickable {
                                                 if (bm.api == LetterboxdSync.API_NAME) onSearchTitle(bm.name)
                                                 else onOpenDetail(bm.toItem())
                                             },
-                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        Box(
+                                        Surface(
+                                            shape = RoundedCornerShape(20.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .aspectRatio(1.6f)
-                                                .clip(RoundedCornerShape(16.dp))
-                                                .background(rememberArtBrush(bm.key)),
+                                                .aspectRatio(1.6f),
                                         ) {
-                                            if (!bm.posterUrl.isNullOrBlank()) {
-                                                AsyncImage(
-                                                    model = bm.posterUrl,
-                                                    contentDescription = bm.name,
-                                                    contentScale = ContentScale.Crop,
-                                                    modifier = Modifier.fillMaxSize(),
-                                                )
-                                            }
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .background(
-                                                        Brush.verticalGradient(
-                                                            0.55f to Color.Transparent,
-                                                            1f to Color.Black.copy(alpha = 0.55f),
-                                                        )
+                                            Box(modifier = Modifier.fillMaxSize()) {
+                                                val imgUrl = resolvedArt
+                                                if (!imgUrl.isNullOrBlank()) {
+                                                    val req = remember(imgUrl) {
+                                                        ImageRequest.Builder(appCtx)
+                                                            .data(imgUrl)
+                                                            .size(480, 300)
+                                                            .crossfade(false)
+                                                            .build()
+                                                    }
+                                                    AsyncImage(
+                                                        model = req,
+                                                        contentDescription = bm.name,
+                                                        contentScale = ContentScale.Crop,
+                                                        modifier = Modifier.fillMaxSize(),
                                                     )
-                                            )
-                                            Box(
-                                                modifier = Modifier
-                                                    .align(Alignment.TopEnd)
-                                                    .padding(8.dp)
-                                                    .size(30.dp)
-                                                    .clip(CircleShape)
-                                                    .background(Color.Black.copy(alpha = 0.55f))
-                                                    .clickable { OnlineBookmarks.remove(appCtx, bm.api, bm.url) },
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.Bookmark,
-                                                    contentDescription = "Remove from watchlist",
-                                                    tint = Color.White,
-                                                    modifier = Modifier.size(16.dp),
-                                                )
+                                                } else {
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.Movie,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                                                        modifier = Modifier.align(Alignment.Center).size(28.dp),
+                                                    )
+                                                }
+                                                Surface(
+                                                    onClick = { OnlineBookmarks.remove(appCtx, bm.api, bm.url) },
+                                                    shape = CircleShape,
+                                                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.88f),
+                                                    modifier = Modifier
+                                                        .align(Alignment.TopEnd)
+                                                        .padding(8.dp)
+                                                        .size(32.dp),
+                                                ) {
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        Icon(
+                                                            imageVector = Icons.Filled.Bookmark,
+                                                            contentDescription = "Remove from watchlist",
+                                                            tint = MaterialTheme.colorScheme.onSurface,
+                                                            modifier = Modifier.size(16.dp),
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
-                                        Column(modifier = Modifier.padding(horizontal = 2.dp)) {
+                                        Column(modifier = Modifier.padding(horizontal = 4.dp)) {
                                             Text(
                                                 text = bm.name,
                                                 style = MaterialTheme.typography.titleSmall,

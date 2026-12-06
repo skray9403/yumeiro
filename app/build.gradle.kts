@@ -288,7 +288,7 @@ android {
   }
 
   packaging {
-    resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    resources { excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "org/bouncycastle/pqc/**") }
     jniLibs {
       // Round 13: FFmpeg (NextLib) ships for all four ABIs, so x86 / x86_64 devices (Chromebooks,
       // emulators, some TV boxes) get the same decoders as ARM phones. Size is not a concern.
@@ -337,7 +337,6 @@ dependencies {
   implementation(libs.androidx.lifecycle.viewmodel.compose)
   implementation(libs.androidx.navigation.compose)
   // CloudStream extensions look up NavHostFragment; keep the class available to them.
-  implementation(libs.androidx.navigation.fragment)
   implementation(libs.coil.compose)
   implementation(libs.coil.svg) // NB14-OB1: SVG channel logos
 
@@ -354,8 +353,6 @@ dependencies {
   // Round 13: GPU video effects (Anime4K-style line and detail enhancement).
   implementation(libs.media3.effect)
   // ADR-022: Media3 MP4 writer and file reader for the video+audio join on Android 7–8.1 (TV).
-  implementation(libs.media3.muxer)
-  implementation(libs.media3.inspector)
   // OkHttp data source: one HTTP stack for probing, playlists and playback, with DNS fallback / DoH.
   implementation(libs.media3.datasource.okhttp)
   // FFmpeg audio fallback: AC-3 / E-AC-3 / DTS / TrueHD / Opus / Vorbis tracks the phone can't decode played silent.
@@ -376,11 +373,6 @@ dependencies {
   implementation(platform(libs.firebase.bom))
   implementation(libs.firebase.messaging)
   // F-11 (ADR-044): manga page translation on the device (ML Kit). OCR bundled, translation packs on demand.
-  implementation(libs.mlkit.text.latin)
-  implementation(libs.mlkit.text.japanese)
-  implementation(libs.mlkit.text.chinese)
-  implementation(libs.mlkit.text.korean)
-  implementation(libs.mlkit.translate)
   implementation(libs.androidx.mediarouter)
   implementation(libs.jackson.module.kotlin) // same Jackson the CloudStream library already ships; extensions use it
   implementation(libs.nicehttp) // CloudStream's `app` HTTP helper, wired to our OkHttp client
