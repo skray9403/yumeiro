@@ -129,7 +129,7 @@ object StremioStreams : StreamAddon {
                     source = "Stremio · $addonName",
                     url = url,
                     referer = headers.entries.firstOrNull { it.key.equals("Referer", true) }?.value,
-                    quality = qualityOf(name, desc),
+                    quality = qualityOf(name, desc) ?: 0,
                     isHls = path.endsWith(".m3u8") || path.contains(".m3u8"),
                     isDash = path.endsWith(".mpd"),
                     headers = headers,

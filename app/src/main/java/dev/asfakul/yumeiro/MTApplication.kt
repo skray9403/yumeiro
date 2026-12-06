@@ -73,8 +73,8 @@ class MTApplication : Application(), ImageLoaderFactory {
             runCatching { dev.asfakul.yumeiro.sources.Bridges.start(app) }
             runCatching { dev.asfakul.yumeiro.text.RegexWarmup.run() }
             // Pre-warm DNS for installed extension hosts off the main thread.
-            runCatching {
-                val hosts = dev.asfakul.yumeiro.online.ExtensionManager.providers.value
+            runCatching<Unit> {
+                val hosts = dev.asfakul.yumeiro.online.ExtensionManager.providers()
                     .mapNotNull { api -> runCatching { java.net.URI(api.mainUrl).host }.getOrNull()?.takeIf { it.isNotBlank() } }
                     .distinct()
                 hosts.forEach { host -> runCatching { dev.asfakul.yumeiro.network.SmartDns.lookup(host) } }

@@ -267,7 +267,7 @@ object UniversalAdd {
                 }
                 Kind.ANIYOMI_REPO, Kind.MIHON_REPO, Kind.TACHI_REPO, Kind.TACHI_APK,
                 Kind.JS_REPO, Kind.VEGA_REPO, Kind.NUVIO_REPO, Kind.SKYSTREAM_REPO, Kind.SKY_PLUGIN ->
-                    error("${kind.label} is not supported in this build")
+                    error("This source format is not supported in this build")
                 else -> error("This file isn't a CloudStream extension (.cs3)")
             }
         }
