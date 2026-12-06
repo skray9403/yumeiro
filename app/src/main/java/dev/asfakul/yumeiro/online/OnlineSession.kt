@@ -328,9 +328,15 @@ object OnlineSession {
             }
             // Round 2 (heat): 300 ms instead of 150 ms, slower again when the phone is warm.
             val ticker = launch { while (true) { delay(dev.asfakul.yumeiro.player.HeatGuard.interval(300)); startIfReady(false); if (pendingPublish && started) publish(false) } }
+            val cachedPrefetch = prefetchedLinks?.takeIf { it.first == "${provider.name}|$data" }?.second
+            val baseFlow = if (cachedPrefetch != null) {
+                prefetchedLinks = null
+                kotlinx.coroutines.flow.flow { cachedPrefetch.forEach { emit(it) } }
+            } else {
+                OnlineRepository.links(provider, data)
+            }
             val ok = withTimeoutOrNull(FIRST_LINK_TIMEOUT_MS + 60_000L) {
-                // F-05-N (ADR-057): stream-only add-ons (Nuvio scrapers) join with their own links when on.
-                StreamAddons.withAddons(context, start.detail, start.episode, OnlineRepository.links(provider, data)).transformWhile { ev ->
+                StreamAddons.withAddons(context, start.detail, start.episode, baseFlow).transformWhile { ev ->
                     emit(ev)
                     // Round 2 (heat): once a video plays and enough backups are in, stop asking the
                     // extension for more mirrors (each one is more network, parsing and battery).
@@ -544,11 +550,39 @@ object OnlineSession {
         resolve(context.applicationContext, null)
     }
 
+    @Volatile private var prefetchedKey: String? = null
+    @Volatile private var prefetchedLinks: Pair<String, List<LinkEvent>>? = null
+    private var prefetchJob: Job? = null
+
     /** Progress callback from the player. */
     fun onProgress(context: Context, videoId: String, positionMs: Long, durationMs: Long) {
         // BUG-1 (D4): Close runs end() before the player's last save; that save still belongs here.
         val s = _state.value?.takeIf { it.videoId == videoId } ?: ended?.takeIf { it.videoId == videoId } ?: return
         OnlineHistory.record(context.applicationContext, s.detail, s.version, s.episode, positionMs, durationMs)
+        if (s.hasNext && durationMs > 0L && positionMs * 100L >= durationMs * 85L) {
+            val nextEp = s.episodes.getOrNull(s.index + 1) ?: return
+            val key = "${s.detail.api}|${nextEp.data}"
+            if (prefetchedKey != key) {
+                prefetchedKey = key
+                val provider = ExtensionManager.find(s.detail.api) ?: return
+                prefetchJob?.cancel()
+                prefetchJob = scope.launch(Dispatchers.IO) {
+                    runCatching {
+                        val list = java.util.Collections.synchronizedList(ArrayList<LinkEvent>())
+                        withTimeoutOrNull(20_000L) {
+                            OnlineRepository.links(provider, nextEp.data).collect { ev ->
+                                list.add(ev)
+                                if (ev is LinkEvent.Done || list.count { it is LinkEvent.Link } >= 4) {
+                                    prefetchedLinks = key to list.toList()
+                                    if (ev is LinkEvent.Done) return@collect
+                                }
+                            }
+                        }
+                        if (list.any { it is LinkEvent.Link }) prefetchedLinks = key to list.toList()
+                    }
+                }
+            }
+        }
     }
 
     /** Placeholder for the player's "Up next" card. */
@@ -561,7 +595,8 @@ object OnlineSession {
 
     /** The player closed, or the user cancelled resolving. */
     fun end() {
-        job?.cancel(); job = null; failoverJob?.cancel(); failoverJob = null; _tryingIndex.value = -1
+        job?.cancel(); job = null; failoverJob?.cancel(); failoverJob = null; prefetchJob?.cancel(); prefetchJob = null
+        prefetchedKey = null; prefetchedLinks = null; _tryingIndex.value = -1
         ended = _state.value?.takeIf { it.videoId != null }
         _state.value = null
     }

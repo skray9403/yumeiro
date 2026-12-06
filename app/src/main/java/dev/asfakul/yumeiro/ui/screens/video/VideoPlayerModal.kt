@@ -486,14 +486,10 @@ private fun VideoPlayerModalContent(
         if (d == chrome.rotation) return
         chrome.rotation = d
         chrome.rotationFor = video.id
-        if (usesSurfaceRenderer()) {
-            dev.asfakul.yumeiro.player.VideoRotation.gpuDegrees = d
-            applyEngineLevel(exoPlayer, engineHeight, engineUpscale)
-        }
         showToast(if (d == 0) "Rotation reset" else "Rotated ${d}°")
     }
     val sleepLabel: String? = null
-    val enhanceLabel = "Off"
+    val enhanceLabel: String? = null
     // F-06: every video starts without boost, and closing the player frees the effect.
     DisposableEffect(exoPlayer, video.id) {
         dev.asfakul.yumeiro.player.VolumeBoost.reset()
@@ -734,7 +730,7 @@ private fun VideoPlayerModalContent(
         val step = dev.asfakul.yumeiro.player.RecoveryRouter.route(
             dev.asfakul.yumeiro.player.RecoveryRouter.Input(
                 facts = facts,
-                gpuEffectFailed = error.errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED && dev.asfakul.yumeiro.player.VideoPrefs.anime4k.value,
+                gpuEffectFailed = false,
                 networkStream = isNetworkStream,
                 online = dev.asfakul.yumeiro.network.Connectivity.online.value,
                 canRefresh = dev.asfakul.yumeiro.stream.StreamRefreshers.find(originalRequest) != null,
@@ -1362,19 +1358,6 @@ private fun VideoPlayerModalContent(
         }
     }
 
-    // Round 2 (heat): the phone got hot during playback, so drop the Anime4K GPU pass (the
-    // picture stays at its engine level); it comes back when the phone cools down.
-    val heat by dev.asfakul.yumeiro.player.HeatGuard.level.collectAsStateWithLifecycle()
-    var heatTouched by remember(lease) { mutableStateOf(false) }
-    LaunchedEffect(lease, heat) {
-        val gpuWanted = dev.asfakul.yumeiro.player.VideoPrefs.anime4k.value || engineHeight != null
-        if (!gpuWanted) return@LaunchedEffect
-        if (heat == dev.asfakul.yumeiro.player.HeatGuard.Level.HOT || heatTouched) {
-            heatTouched = true
-            applyEngineLevel(exoPlayer, engineHeight, upscale = false)
-        }
-    }
-
     val isAnyDialogOpen = chrome.showMoreMenu || chrome.showSleepSheet || chrome.showEnhanceSheet || chrome.showQualityDialog || chrome.showSpeedDialog || chrome.showAudioTrackDialog || chrome.showSubtitleDialog || chrome.showSubtitleStyleDialog || chrome.showVideoInfoDialog || playerError != null
     val keyDriven = androidx.compose.ui.platform.LocalInputModeManager.current.inputMode == androidx.compose.ui.input.InputMode.Keyboard
     var keyTick by remember { mutableIntStateOf(0) }
@@ -1639,10 +1622,8 @@ private fun VideoPlayerModalContent(
         // ROT-1: each video starts upright; drop a GPU turn left from the one before.
         if (chrome.rotationFor != null && chrome.rotationFor != video.id) {
             chrome.rotationFor = null
-            val hadGpu = dev.asfakul.yumeiro.player.VideoRotation.gpuDegrees != 0
             chrome.rotation = 0
             dev.asfakul.yumeiro.player.VideoRotation.gpuDegrees = 0
-            if (hadGpu) applyEngineLevel(exoPlayer, engineHeight, engineUpscale)
         }
     }
     Box(
@@ -1669,7 +1650,7 @@ private fun VideoPlayerModalContent(
     ) {
         if (verticalMode) Box(Modifier.size(1.dp).testTag("video_vertical_mode"))
         // Pure Jetpack Compose Media3 PlayerSurface with true aspect-ratio & resizeMode math
-        val useSurface = usesSurfaceRenderer(rotation = chrome.rotation, gpuEnhance = engineHeight != null || engineUpscale)
+        val useSurface = usesSurfaceRenderer(rotation = chrome.rotation)
         val z = if (docked || hideChrome) dev.asfakul.yumeiro.player.VideoZoom.State() else videoZoom
         androidx.compose.foundation.layout.BoxWithConstraints(
             modifier = Modifier
@@ -2763,12 +2744,6 @@ private fun VideoPlayerQualityDialogHost(
                 val alt = option?.alt ?: return@QualityDialog
                 if (alt.current) return@QualityDialog
                 val pos = exoPlayer.currentPosition
-                if (alt.engineHeight != null || (engineHeight != null && alt.note == "Original from the source")) {
-                    applyEngineLevel(exoPlayer, alt.engineHeight, alt.upscale)
-                    onSetEngine(alt.engineHeight, alt.upscale)
-                    onToast("Quality: ${alt.label}")
-                    return@QualityDialog
-                }
                 onSwitchToAlt(alt, pos)
             },
             onDismiss = { chrome.showQualityDialog = false },
@@ -3148,37 +3123,6 @@ private fun Modifier.trackWindowTop(onTop: (Int) -> Unit): Modifier =
     this.then(Modifier.onGloballyPositioned { onTop(it.positionInWindow().y.toInt()) })
 
 
-/**
- * Round 2: renders an engine quality level from the playing stream. Lower levels are scaled down
- * on the GPU (media3 Presentation), the upper level is scaled up and sharpened with Anime4K.
- * [height] null = back to the source picture (keeping Anime4K if the user turned it on).
- * Video is briefly disabled and re-enabled so the renderer rebuilds its pipeline with the effects.
- */
-@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-internal fun applyEngineLevel(player: androidx.media3.exoplayer.ExoPlayer, height: Int?, upscale: Boolean) {
-    val prefs = dev.asfakul.yumeiro.player.VideoPrefs
-    val fx = buildList<androidx.media3.common.Effect> {
-        if (height != null) add(androidx.media3.effect.Presentation.createForHeight(height))
-        // ROT-1: SurfaceView renderer only (TextureView turns the view). Media3 turns counter-clockwise.
-        val turn = dev.asfakul.yumeiro.player.VideoRotation.gpuDegrees
-        if (turn != 0) add(androidx.media3.effect.ScaleAndRotateTransformation.Builder().setRotationDegrees((360 - turn).toFloat()).build())
-    }
-    runCatching {
-        // R15 (device run 43622442191: second level switch → picture froze, then ERROR_CODE_TIMEOUT on
-        // both emulators). Media3 builds the effect graph only when the video renderer is enabled, so
-        // the first time effects are attached the video track is re-selected to enable it again. Once
-        // the graph exists, setVideoEffects re-registers the stream live; re-selecting the track on top
-        // of a live graph stalled the playback thread until the surface detach timed out.
-        val graphLive = dev.asfakul.yumeiro.stream.StreamMediaFactory.usedEffects(player)
-        dev.asfakul.yumeiro.stream.StreamMediaFactory.setEffects(player, fx)
-        if (!graphLive && fx.isNotEmpty()) {
-            val p = player.trackSelectionParameters
-            player.trackSelectionParameters = p.buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_VIDEO, true).build()
-            player.trackSelectionParameters = p
-        }
-    }
-}
-
 /** DEX-REG-1: chrome / HUD / dialog flags of the video player, one remembered object (same snapshot state as before). */
 internal class PlayerChromeState {
     var showSpeedDialog by mutableStateOf(false)
@@ -3218,10 +3162,10 @@ internal class PlayerChromeState {
 }
 
 /** True when the player draws on a SurfaceView (Settings › Video renderer; Auto = SurfaceView on TV only). */
-internal fun usesSurfaceRenderer(rotation: Int = 0, gpuEnhance: Boolean = false): Boolean = when (dev.asfakul.yumeiro.player.VideoPrefs.renderer.value) {
+internal fun usesSurfaceRenderer(rotation: Int = 0): Boolean = when (dev.asfakul.yumeiro.player.VideoPrefs.renderer.value) {
     dev.asfakul.yumeiro.player.VideoPrefs.Renderer.SURFACE -> true
     dev.asfakul.yumeiro.player.VideoPrefs.Renderer.TEXTURE -> false
-    // Use SurfaceView by default on phones too so 10-bit HDR10/HLG streams bypass TextureView SDR clipping;
-    // only fall back to TextureView when rotating the video or applying Anime4K GPU shaders.
-    dev.asfakul.yumeiro.player.VideoPrefs.Renderer.AUTO -> rotation == 0 && !gpuEnhance
+    // Use SurfaceView by default on phones and TV for lowest power, hardware overlay, and HDR10/HLG;
+    // only fall back to TextureView when rotating the video.
+    dev.asfakul.yumeiro.player.VideoPrefs.Renderer.AUTO -> rotation == 0
 }

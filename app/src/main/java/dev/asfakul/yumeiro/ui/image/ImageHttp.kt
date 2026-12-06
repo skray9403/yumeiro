@@ -31,6 +31,15 @@ object ImageHttp {
     @Volatile private var client: OkHttpClient? = null
 
     fun client(context: Context): OkHttpClient = client ?: synchronized(this) {
-        client ?: NetworkClient.get(context).newBuilder().addInterceptor(namedAgent).build().also { client = it }
+        client ?: NetworkClient.get(context).newBuilder()
+            // Separate dispatcher so scrolling poster grids never queue API/metadata or playback calls
+            // while still sharing the underlying ConnectionPool, DNS, and cookies.
+            .dispatcher(okhttp3.Dispatcher().apply {
+                maxRequests = if (dev.asfakul.yumeiro.DeviceClass.lowEnd) 16 else 32
+                maxRequestsPerHost = if (dev.asfakul.yumeiro.DeviceClass.lowEnd) 6 else 10
+            })
+            .addInterceptor(namedAgent)
+            .build()
+            .also { client = it }
     }
 }

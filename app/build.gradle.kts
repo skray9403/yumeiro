@@ -123,6 +123,9 @@ android {
     // Round 13: one universal APK with native code for every Android processor. With E3 ABI splits
     // on (-Pyumeiro.abiSplits=true) the processors come from splits.abi instead (AGP rejects both).
     if (!abiSplits) ndk { abiFilters += yumeiroAbis }
+    androidResources {
+      localeFilters += listOf("en")
+    }
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -352,10 +355,6 @@ dependencies {
   implementation(libs.media3.common)
   implementation(libs.media3.exoplayer.hls)
   implementation(libs.media3.exoplayer.dash)
-  implementation(libs.media3.exoplayer.smoothstreaming)
-  implementation(libs.media3.exoplayer.rtsp)
-  // Round 13: GPU video effects (Anime4K-style line and detail enhancement).
-  implementation(libs.media3.effect)
   // ADR-022: Media3 MP4 writer and file reader for the video+audio join on Android 7–8.1 (TV).
   // OkHttp data source: one HTTP stack for probing, playlists and playback, with DNS fallback / DoH.
   implementation(libs.media3.datasource.okhttp)
@@ -364,10 +363,12 @@ dependencies {
   implementation(libs.okhttp)
   implementation(libs.okhttp.dnsoverhttps)
   implementation(libs.okhttp.brotli)
-  implementation(libs.okhttp.zstd)
 
   // Online: runs CloudStream-compatible extensions (MainAPI providers / extractors).
-  implementation(libs.cloudstream.library)
+  implementation(libs.cloudstream.library) {
+    exclude(group = "com.github.teamnewpipe", module = "NewPipeExtractor")
+    exclude(group = "com.github.TeamNewPipe", module = "NewPipeExtractor")
+  }
   // Rhino already ships at runtime with the CloudStream library; compile against it for the
   // restored Vidguard extractor (com/lagradost/cloudstream3/extractors/Vidguard.kt).
   compileOnly(libs.rhino)
@@ -380,22 +381,11 @@ dependencies {
   implementation(libs.androidx.mediarouter)
   implementation(libs.jackson.module.kotlin) // same Jackson the CloudStream library already ships; extensions use it
   implementation(libs.nicehttp) // CloudStream's `app` HTTP helper, wired to our OkHttp client
-  // YouTube / YouTube Music (no login). The CloudStream library already pulls an older NewPipeExtractor
-  // under the lowercase "teamnewpipe" group; the substitution below makes both resolve to one copy.
-  implementation(libs.newpipe.extractor)
 
-  // Aniyomi (anime) and Mihon (manga) extensions: their source API is vendored under eu.kanade.tachiyomi
-  // (Apache-2.0, see NOTICE); these are the libraries those extensions expect the host app to provide.
-  implementation(libs.injekt)
-  implementation(libs.rxjava)
   implementation(libs.nanohttpd)
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.kotlinx.serialization.json.okio)
   implementation(libs.kotlinx.serialization.protobuf)
-  // Mangayomi-style JavaScript sources
-  implementation(libs.quickjs.kt)
-  // SMB shares (home servers)
-  implementation(libs.smbj)
 
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
@@ -423,15 +413,6 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.tooling)
   // GATE-1-RENDER: composable names in system traces of debug builds (scripts/gate-trace.pbtxt).
   debugImplementation(libs.androidx.compose.runtime.tracing)
-}
-
-// One NewPipeExtractor on the classpath: CloudStream depends on "com.github.teamnewpipe" (lowercase),
-// we use the current "com.github.TeamNewPipe" release. Same artifact, different JitPack group casing.
-configurations.configureEach {
-  resolutionStrategy.dependencySubstitution {
-    substitute(module("com.github.teamnewpipe:NewPipeExtractor"))
-      .using(module("com.github.TeamNewPipe:NewPipeExtractor:${libs.versions.newpipeExtractor.get()}"))
-  }
 }
 
 // B-31 (ADR-053): libtorrent4j 2.1.0-39 needs Android 9; the TV build (Android 7) uses 2.1.0-38. The native part

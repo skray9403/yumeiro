@@ -49,7 +49,6 @@ object StreamAddons {
 
     /** Registered add-ons. Each one checks its own flag in [StreamAddon.enabled]. */
     @Volatile var registered: List<StreamAddon> = listOf(
-        dev.asfakul.yumeiro.sources.ecosystem.NuvioStreams,
         // F-05-STREMIO: stream-only Stremio add-ons.
         dev.asfakul.yumeiro.sources.stremio.StremioStreams,
     )

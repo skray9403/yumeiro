@@ -103,13 +103,8 @@ object RegexWarmup {
         "dev.asfakul.yumeiro.sources.anime.YumeiroAnimeProvider", // ANIME-1 series / adult / title filters
         "dev.asfakul.yumeiro.sources.anime.AnimeRx", // ANIME-1 id / series / adult / title patterns
         "dev.asfakul.yumeiro.online.telegram.TelegramPublicKt", // F-02 public post / channel name
-        "dev.asfakul.yumeiro.sources.js.JsBridgeKt",
-        "dev.asfakul.yumeiro.sources.js.JsProvidersKt",
-        "dev.asfakul.yumeiro.sources.js.JsUnpacker",
         "dev.asfakul.yumeiro.sources.servers.TreeProviderKt",
         "dev.asfakul.yumeiro.sources.stremio.StremioProviderKt",
-        "dev.asfakul.yumeiro.sources.tachiyomi.AniyomiProviderKt",
-        "dev.asfakul.yumeiro.sources.tachiyomi.TachiyomiExtensionsKt",
         "dev.asfakul.yumeiro.stream.EpgGuide",
         "dev.asfakul.yumeiro.stream.AdFilterDataSource",
         "dev.asfakul.yumeiro.stream.HlsAdFilter",

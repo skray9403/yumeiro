@@ -23,7 +23,7 @@ import java.io.File
  */
 @OptIn(UnstableApi::class)
 object StreamCache {
-    private const val MAX_BYTES = 1024L * 1024L * 1024L
+    private const val MAX_BYTES = 256L * 1024L * 1024L
 
     @Volatile
     private var cache: SimpleCache? = null
@@ -32,7 +32,7 @@ object StreamCache {
         cache?.let { return it }
         return synchronized(this) {
             cache ?: runCatching {
-                val dir = File(context.applicationContext.cacheDir, "yumeiro_stream_cache")
+                val dir = File(context.applicationContext.cacheDir, "media_cache")
                 if (!dir.exists()) dir.mkdirs()
                 SimpleCache(
                     dir,
@@ -43,7 +43,7 @@ object StreamCache {
         }
     }
 
-    fun wrap(context: Context, upstream: DataSource.Factory): DataSource.Factory {
+    fun wrap(context: Context, upstream: DataSource.Factory, isLive: () -> Boolean = { false }): DataSource.Factory {
         val simple = get(context) ?: return upstream
         val cachedFactory = CacheDataSource.Factory()
             .setCache(simple)
@@ -53,6 +53,7 @@ object StreamCache {
             ManifestBypassDataSource(
                 direct = upstream.createDataSource(),
                 cached = cachedFactory.createDataSource(),
+                isLive = isLive,
             )
         }
     }
@@ -60,6 +61,7 @@ object StreamCache {
     private class ManifestBypassDataSource(
         private val direct: DataSource,
         private val cached: DataSource,
+        private val isLive: () -> Boolean,
     ) : DataSource {
         private var active: DataSource = direct
 
@@ -71,7 +73,7 @@ object StreamCache {
         override fun open(dataSpec: DataSpec): Long {
             val path = dataSpec.uri.toString().lowercase()
             val isManifest = path.contains(".m3u8") || path.contains(".mpd") || path.contains("master.txt") || path.contains("playlist")
-            active = if (isManifest) direct else cached
+            active = if (isManifest || isLive()) direct else cached
             return active.open(dataSpec)
         }
 

@@ -105,24 +105,42 @@ object DataCache {
         return File(File(r, ns.filter { it.isLetterOrDigit() || it == '_' }), "$h.json")
     }
 
+    data class CacheEntry(val value: String, val isFresh: Boolean)
+
     /** The saved text for [key] when it's younger than [maxAgeMs], else null. */
-    fun read(ns: String, key: String, maxAgeMs: Long = Settings.freshMs): String? {
+    fun read(ns: String, key: String, maxAgeMs: Long = Settings.freshMs): String? =
+        readWithFreshness(ns, key, freshMs = maxAgeMs, maxStaleMs = maxAgeMs)?.value
+
+    /**
+     * Stale-While-Revalidate reader: returns the cached value as long as it is younger than
+     * [maxStaleMs], along with [CacheEntry.isFresh] indicating whether it is still within [freshMs].
+     */
+    fun readWithFreshness(
+        ns: String,
+        key: String,
+        freshMs: Long = Settings.freshMs,
+        maxStaleMs: Long = Settings.keepDays * 86_400_000L,
+    ): CacheEntry? {
         if (!Settings.enabled) return null
         val now = System.currentTimeMillis()
         val mk = "$ns|$key"
-        synchronized(memory) { memory[mk] }?.let { (at, v) -> if (at > clearedAt && now - at in 0..maxAgeMs) return v }
+        synchronized(memory) { memory[mk] }?.let { (at, v) ->
+            val age = now - at
+            if (at > clearedAt && age in 0..maxStaleMs) return CacheEntry(v, age <= freshMs)
+        }
         val f = fileFor(ns, key) ?: return null
         return runCatching {
             if (!f.isFile) return null
             val at = f.lastModified()
-            if (at <= clearedAt || now - at !in 0..maxAgeMs) return null
+            val age = now - at
+            if (at <= clearedAt || age !in 0..maxStaleMs) return null
             val text = f.readText()
             // The key is stored on the first line so a hash collision can never return another page.
             val nl = text.indexOf('\n')
             if (nl < 0 || text.substring(0, nl) != key.take(512)) return null
             val v = text.substring(nl + 1)
             synchronized(memory) { remember(mk, at, v) }
-            v
+            CacheEntry(v, age <= freshMs)
         }.getOrNull()
     }
 

@@ -12,6 +12,11 @@ import androidx.media3.common.util.Util
 import dev.asfakul.yumeiro.network.NetworkClient
 import dev.asfakul.yumeiro.network.NetworkSettings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.net.URI
@@ -292,34 +297,58 @@ object StreamResolver {
             }
         }
 
-        var tried = 0
-        for (c in page.candidates) {
-            if (tried >= MAX_PAGE_CANDIDATES) break
-            if (PlatformRules.isYouTube(c.url)) {
-                return Resolution.Handoff(c.url, "YouTube", "This page plays a YouTube video that couldn't be loaded here. Try again, or open it in the YouTube app.")
-            }
-            if (c.origin == "iframe") {
-                if (depth >= MAX_IFRAME_DEPTH) continue
-                tried++
-                val p = StreamProbe.probe(request.copy(url = c.url, referer = pageUrl, origin = null), userAgent, client)
-                if (p.ok && p.sniff.kind == MediaKind.WEB_PAGE) {
-                    val inner = resolvePage(p, request.copy(referer = pageUrl), userAgent, client, depth + 1)
-                    if (inner is Resolution.Playable || inner is Resolution.Handoff) return inner
+        val toProbe = page.candidates.take(MAX_PAGE_CANDIDATES)
+        toProbe.firstOrNull { PlatformRules.isYouTube(it.url) }?.let { yt ->
+            return Resolution.Handoff(yt.url, "YouTube", "This page plays a YouTube video that couldn't be loaded here. Try again, or open it in the YouTube app.")
+        }
+        if (toProbe.isNotEmpty()) {
+            val winner = runBlocking(Dispatchers.IO) {
+                val results = Channel<Resolution?>(toProbe.size)
+                val jobs = toProbe.map { c ->
+                    launch {
+                        val res = runCatching {
+                            if (c.origin == "iframe") {
+                                if (depth >= MAX_IFRAME_DEPTH) null
+                                else {
+                                    val p = StreamProbe.probe(request.copy(url = c.url, referer = pageUrl, origin = null), userAgent, client)
+                                    if (p.ok && p.sniff.kind == MediaKind.WEB_PAGE) {
+                                        val inner = resolvePage(p, request.copy(referer = pageUrl), userAgent, client, depth + 1)
+                                        if (inner is Resolution.Playable || inner is Resolution.Handoff) inner else null
+                                    } else null
+                                }
+                            } else {
+                                // The site's player sends its page as Referer/Origin; many CDNs check them.
+                                val candidate = request.copy(
+                                    url = c.url,
+                                    title = request.title.ifBlank { page.title.orEmpty() },
+                                    referer = request.referer ?: pageUrl,
+                                    origin = request.origin ?: origin,
+                                    pageUrl = request.pageUrl ?: pageUrl,
+                                )
+                                val p = StreamProbe.probe(candidate, userAgent, client)
+                                when {
+                                    p.ok && p.sniff.isPlayableMedia -> Resolution.Playable(candidate.copy(format = p.sniff.format), p.sniff)
+                                    p.ok && p.sniff.kind == MediaKind.UNKNOWN && p.text == null && !notMediaAnswer(p) ->
+                                        Resolution.Playable(candidate.copy(format = StreamFormat.PROGRESSIVE), p.sniff)
+                                    else -> null
+                                }
+                            }
+                        }.getOrNull()
+                        results.send(res)
+                    }
                 }
-                continue
+                var found: Resolution? = null
+                repeat(jobs.size) {
+                    val r = results.receive()
+                    if (r != null) {
+                        found = r
+                        coroutineContext.cancelChildren()
+                        return@runBlocking found
+                    }
+                }
+                found
             }
-            tried++
-            // The site's player sends its page as Referer/Origin; many CDNs check them.
-            val candidate = request.copy(
-                url = c.url,
-                title = request.title.ifBlank { page.title.orEmpty() },
-                referer = request.referer ?: pageUrl,
-                origin = request.origin ?: origin,
-                pageUrl = request.pageUrl ?: pageUrl,
-            )
-            val p = StreamProbe.probe(candidate, userAgent, client)
-            if (p.ok && p.sniff.isPlayableMedia) return Resolution.Playable(candidate.copy(format = p.sniff.format), p.sniff)
-            if (p.ok && p.sniff.kind == MediaKind.UNKNOWN && p.text == null && !notMediaAnswer(p)) return Resolution.Playable(candidate.copy(format = StreamFormat.PROGRESSIVE), p.sniff)
+            if (winner != null) return winner
         }
 
         val reason = buildString {

@@ -27,12 +27,10 @@
 -keep class me.xdrop.** { *; }
 -keep class dev.whyoleg.** { *; }
 -keep class io.ktor.** { *; }
--keep class org.schabi.newpipe.** { *; }
 -keep class org.json.** { *; }
 -keep class com.google.gson.** { *; }
 -dontwarn com.lagradost.**
 -dontwarn org.mozilla.**
--dontwarn org.schabi.newpipe.**
 -dontwarn com.fasterxml.jackson.**
 -dontwarn io.ktor.**
 -dontwarn java.beans.**
@@ -61,10 +59,7 @@
 -keep class com.google.android.gms.cast.** { *; }
 -keep class com.google.android.gms.common.api.** { *; }
 # Newer extensions (StreamPlay and others from late 2025 on) draw their settings with Jetpack
-# Compose from the host app, like CloudStream 4.6+. Keep Compose's public API by name; R8 may still
-# optimise the bodies, so the app's own Compose code stays fast. Found by the extension link audit
-# (docs/EXTENSION-COMPAT.md): without this, 101 Compose classes were missing in release builds.
--keep,allowoptimization class androidx.compose.runtime.**, androidx.compose.ui.**, androidx.compose.foundation.**, androidx.compose.material3.**, !androidx.compose.material.icons.**, androidx.compose.material.**, androidx.compose.animation.** { public protected *; }
+# Compose from the host app; targeted Compose classes are kept below.
 -keep class dev.asfakul.yumeiro.online.web.** { *; }
 -keep class * extends androidx.work.ListenableWorker { <init>(android.content.Context, androidx.work.WorkerParameters); }
 -keep class dev.asfakul.yumeiro.cast.CastOptionsProvider { <init>(); }
@@ -108,10 +103,6 @@
 -keep class androidx.compose.runtime.internal.ComposableLambda* { *; }
 -keep class androidx.compose.runtime.Composer* { *; }
 
-# NewPipeExtractor (YouTube / YouTube Music) — JSON parser + JavaScript engine used for deobfuscation.
--keep class com.grack.nanojson.** { *; }
--dontwarn com.grack.nanojson.**
--dontwarn javax.script.**
 -dontwarn java.beans.**
 
 # ---- Hardening ----
@@ -122,38 +113,11 @@
     public static int i(...);
 }
 
-# ---- Universal sources (Aniyomi / Mihon / JavaScript / home servers)
-# Aniyomi/Mihon extension APKs are loaded at runtime and link against these API classes by name.
--keep class eu.kanade.tachiyomi.** { *; }
--keep class tachiyomi.** { *; }
--keep class mihon.** { *; }
--keep class uy.kohesive.injekt.** { *; }
-# Generic type tokens. Injekt's inline `addSingleton` / `addSingletonFactory` / `get` / `injectLazy`
-# create anonymous `FullTypeReference<T>` subclasses in the *calling* package (e.g.
-# TachiyomiRuntime$init$$inlined$addSingleton$1). R8 full mode drops the generic `Signature` of
-# classes that aren't kept and may merge them into one class; Injekt then reads a raw
-# `getGenericSuperclass()` and throws "Internal error: TypeReference constructed without actual type
-# information" — the v1.5.0 manga extension install failure (release builds only). Keep every
-# token subclass (name may still be obfuscated) together with its Signature attribute.
--keep,allowobfuscation,allowshrinking class * extends uy.kohesive.injekt.api.FullTypeReference
--keep,allowobfuscation,allowshrinking class * implements uy.kohesive.injekt.api.TypeReference
 -keep,allowobfuscation,allowshrinking class * extends com.fasterxml.jackson.core.type.TypeReference
 -keep,allowobfuscation,allowshrinking class * extends com.google.gson.reflect.TypeToken
-# extensions-lib 1.6 (Keiyoushi): QuickJS API (app.cash.quickjs, on dokar QuickJS), zstd/brotli decoding, WebView boundary
--keep class app.cash.quickjs.** { *; }
--keep class com.squareup.zstd.** { *; }
 -keep class org.brotli.** { *; }
 -keep class org.chromium.support_lib_boundary.** { *; }
--keep class rx.** { *; }
--dontwarn rx.**
 -keep class fi.iki.elonen.** { *; }
-# QuickJS (JavaScript sources) binds Kotlin functions by reflection-free JNI names.
--keep class com.dokar.quickjs.** { *; }
-# SMB client and its crypto dependencies.
--keep class com.hierynomus.** { *; }
--keep class net.engio.** { *; }
--dontwarn com.hierynomus.**
--dontwarn net.engio.**
 -dontwarn org.bouncycastle.**
 -dontwarn javax.el.**
 -dontwarn org.slf4j.**

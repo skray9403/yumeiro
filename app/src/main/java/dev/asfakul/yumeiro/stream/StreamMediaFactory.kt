@@ -82,7 +82,8 @@ object StreamMediaFactory {
         // player was created still gets its Referer / Cookie / token headers.
         val http = RequestAwareHttpFactory(appContext, defaultUa) { StreamRepository.requestFor(uriNow()) }
         // HLS playlists pass through the ad-break filter (the mid-stream "black screen" ads).
-        val cachedHttp = StreamCache.wrap(appContext, http)
+        val liveFlag = java.util.concurrent.atomic.AtomicBoolean(false)
+        val cachedHttp = StreamCache.wrap(appContext, http) { liveFlag.get() }
         val adFilter = AdFilterDataSource.Factory(DefaultDataSource.Factory(appContext, cachedHttp))
         val dataSourceFactory: DataSource.Factory = SafeSubtitleDataSource.Factory(adFilter)
         val defaultDrm = DefaultDrmSessionManagerProvider().apply { setDrmHttpDataSourceFactory(http) }
@@ -141,15 +142,23 @@ object StreamMediaFactory {
                     .setBufferDurationsMs(
                         /* minBufferMs = */ if (dev.asfakul.yumeiro.online.download.DownloaderPrefs.fastStart.value) 15_000 else 20_000,
                         /* maxBufferMs = */ dev.asfakul.yumeiro.Edition.maxBufferMs,
-                        /* bufferForPlaybackMs = */ if (dev.asfakul.yumeiro.online.download.DownloaderPrefs.fastStart.value) 500 else 1_500,
-                        /* bufferForPlaybackAfterRebufferMs = */ if (dev.asfakul.yumeiro.online.download.DownloaderPrefs.fastStart.value) 1_500 else 3_000,
+                        /* bufferForPlaybackMs = */ 500,
+                        /* bufferForPlaybackAfterRebufferMs = */ if (dev.asfakul.yumeiro.online.download.DownloaderPrefs.fastStart.value) 1_500 else 2_500,
                     )
                     .setTargetBufferBytes(bufferBudgetBytes(memoryClass))
                     .setPrioritizeTimeOverSizeThresholds(false)
                     .build()
             ))
         }
-        return builder.build().also { factories[it] = msf; adFilters[it] = adFilter }
+        return builder.build().also { p ->
+            factories[p] = msf
+            adFilters[p] = adFilter
+            p.addListener(object : androidx.media3.common.Player.Listener {
+                override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+                    liveFlag.set(p.isCurrentMediaItemLive)
+                }
+            })
+        }
     }
 
     /**

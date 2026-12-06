@@ -66,11 +66,19 @@ class MTApplication : Application(), ImageLoaderFactory {
         // thread before the first frame. None of it is needed to draw the first screen.
         Thread({
             val app = this
+            runCatching { dev.asfakul.yumeiro.network.NetworkClient.get(app) }
             runCatching { dev.asfakul.yumeiro.online.OnlineSettings.init(app) }
             runCatching { dev.asfakul.yumeiro.online.ExtensionSpeed.init(app) }
             runCatching { dev.asfakul.yumeiro.online.OnlineRuntime.init(app) }
             runCatching { dev.asfakul.yumeiro.sources.Bridges.start(app) }
             runCatching { dev.asfakul.yumeiro.text.RegexWarmup.run() }
+            // Pre-warm DNS for installed extension hosts off the main thread.
+            runCatching {
+                val hosts = dev.asfakul.yumeiro.online.ExtensionManager.providers.value
+                    .mapNotNull { api -> runCatching { java.net.URI(api.mainUrl).host }.getOrNull()?.takeIf { it.isNotBlank() } }
+                    .distinct()
+                hosts.forEach { host -> runCatching { dev.asfakul.yumeiro.network.SmartDns.lookup(host) } }
+            }
             // Feed (new playlists / news) and occasional suggestions (each switchable in Settings).
             // Instant notices (FCM): set up Firebase from BuildConfig and sync registration/topics in the background.
             runCatching { dev.asfakul.yumeiro.backup.AutoBackupWorker.schedule(app) }

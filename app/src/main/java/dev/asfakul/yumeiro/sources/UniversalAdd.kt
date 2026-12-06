@@ -12,10 +12,8 @@ import android.net.Uri
 import dev.asfakul.yumeiro.network.NetworkClient
 import dev.asfakul.yumeiro.online.ExtensionManager
 import dev.asfakul.yumeiro.online.normalizeRepoUrl
-import dev.asfakul.yumeiro.sources.js.JsSources
 import dev.asfakul.yumeiro.sources.servers.HomeServers
 import dev.asfakul.yumeiro.sources.stremio.StremioAddons
-import dev.asfakul.yumeiro.sources.tachiyomi.TachiyomiExtensions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
@@ -267,9 +265,10 @@ object UniversalAdd {
                     val ext = ExtensionManager.installFromFile(context, uri, displayName)
                     Outcome(Kind.CS_PLUGIN, "${ext.name} installed")
                 }
-                Kind.TACHI_APK -> Outcome(Kind.TACHI_APK, installApk(context, head))
-                Kind.SKY_PLUGIN -> error(notYetMessage(Kind.SKY_PLUGIN))
-                else -> error("This file isn't an extension Yumeiro knows (.cs3, Aniyomi or Mihon .apk)")
+                Kind.ANIYOMI_REPO, Kind.MIHON_REPO, Kind.TACHI_REPO, Kind.TACHI_APK,
+                Kind.JS_REPO, Kind.VEGA_REPO, Kind.NUVIO_REPO, Kind.SKYSTREAM_REPO, Kind.SKY_PLUGIN ->
+                    error("${kind.label} is not supported in this build")
+                else -> error("This file isn't a CloudStream extension (.cs3)")
             }
         }
     }
@@ -277,49 +276,15 @@ object UniversalAdd {
     private suspend fun addAs(context: Context, kind: Kind, url: String, body: ByteArray?): Outcome = when (kind) {
         Kind.CS_PLUGIN -> ExtensionManager.installFromUrl(context, url).let { Outcome(kind, "${it.name} installed") }
         Kind.CS_REPO, Kind.CS_LIST -> ExtensionManager.addRepository(context, url).let { Outcome(kind, "${it.name} added. Its extensions are in the market") }
-        Kind.ANIYOMI_REPO, Kind.MIHON_REPO, Kind.TACHI_REPO -> {
-            val k = when (kind) {
-                Kind.ANIYOMI_REPO -> TachiyomiExtensions.Kind.ANIME
-                Kind.MIHON_REPO -> TachiyomiExtensions.Kind.MANGA
-                else -> tachiKind(context, url)
-            }
-            val n = TachiyomiExtensions.addRepo(context, url, k).getOrThrow()
-            Outcome(if (k == TachiyomiExtensions.Kind.ANIME) Kind.ANIYOMI_REPO else Kind.MIHON_REPO, "${k.label} repository added ($n extensions)")
-        }
-        Kind.TACHI_APK -> Outcome(kind, installApk(context, body ?: download(context, url)))
+        Kind.ANIYOMI_REPO, Kind.MIHON_REPO, Kind.TACHI_REPO, Kind.TACHI_APK,
+        Kind.JS_REPO, Kind.VEGA_REPO, Kind.NUVIO_REPO, Kind.SKYSTREAM_REPO, Kind.SKY_PLUGIN ->
+            error("${kind.label} is not supported in this build")
         Kind.STREMIO -> StremioAddons.add(context, url).getOrThrow().let { Outcome(kind, "${it.name} added") }
-        Kind.JS_REPO -> JsSources.addRepo(context, url).getOrThrow().let { Outcome(kind, "JavaScript repository added ($it sources)") }
-        // ADR-047: Vega runs through the shared ecosystem registry; Nuvio too (ADR-057) when its flag is on;
-        // SkyStream repositories too (ADR-058) when `scripts_skystream` is on; a lone .sky file is recognised only.
-        Kind.VEGA_REPO -> dev.asfakul.yumeiro.sources.ecosystem.EcosystemRegistry.addRepo(context, url).getOrThrow()
-            .let { Outcome(kind, "${it.name} added (${it.plugins.size} providers). Install them in Sources → Script repos") }
-        Kind.NUVIO_REPO -> if (kind.notYet) error(notYetMessage(kind)) else dev.asfakul.yumeiro.sources.ecosystem.EcosystemRegistry.addRepo(context, url).getOrThrow()
-            .let { Outcome(kind, "${it.name} added (${it.plugins.size} scrapers). Install them in Sources → Script repos; their streams join a title's sources") }
-        Kind.SKYSTREAM_REPO -> if (kind.notYet) error(notYetMessage(kind)) else dev.asfakul.yumeiro.sources.ecosystem.EcosystemRegistry.addRepo(context, url).getOrThrow()
-            .let { Outcome(kind, "${it.name} added (${it.plugins.size} plugins). Install them in Sources → Script repos") }
-        Kind.SKY_PLUGIN -> error(notYetMessage(kind))
         Kind.JELLYFIN, Kind.EMBY, Kind.PLEX -> {
             val base = url.substringBefore("/System/Info/Public").substringBefore("/identity").removeSuffix("/manifest.json")
             val sk = when (kind) { Kind.EMBY -> HomeServers.Kind.EMBY; Kind.PLEX -> HomeServers.Kind.PLEX; else -> HomeServers.Kind.JELLYFIN }
             Outcome(kind, "${sk.label} server found. Sign in to add it", needsSignIn = sk, url = base)
         }
-    }
-
-    /** Aniyomi and Mihon share the index format; package names tell them apart. */
-    private suspend fun tachiKind(context: Context, url: String): TachiyomiExtensions.Kind {
-        val base = TachiyomiExtensions.normalizeRepo(url)
-        val idx = TachiyomiExtensions.fetchRepoIndex(context, TachiyomiExtensions.Repo(base, TachiyomiExtensions.Kind.MANGA))
-        return if (idx.entries.any { it.pkg.contains(".animeextension.") }) TachiyomiExtensions.Kind.ANIME else TachiyomiExtensions.Kind.MANGA
-    }
-
-    private suspend fun installApk(context: Context, bytes: ByteArray): String {
-        val tmp = File(context.cacheDir, "universal-${System.nanoTime()}.apk")
-        try {
-            tmp.writeBytes(bytes)
-            val k = TachiyomiExtensions.apkKind(context, tmp) ?: error("This APK isn't an Aniyomi or Mihon extension")
-            TachiyomiExtensions.installFile(context, tmp, k)
-            return "${k.label} extension installed"
-        } finally { tmp.delete() }
     }
 
     /** CloudStream short codes, resolved the way CloudStream does (cutt.ly, or py.md for `!code`). */

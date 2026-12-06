@@ -6,11 +6,13 @@
 package dev.asfakul.yumeiro.network
 
 import android.content.Context
+import okhttp3.Cache
 import okhttp3.Cookie
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
@@ -26,18 +28,22 @@ object NetworkClient {
     val cookies = SessionCookies()
 
     fun get(context: Context? = null): OkHttpClient {
-        context?.let { NetworkSettings.init(it.applicationContext) }
+        val appContext = context?.applicationContext
+        appContext?.let { NetworkSettings.init(it) }
         client?.let { return it }
         return synchronized(this) {
             client ?: OkHttpClient.Builder()
-                // R15: one dispatcher for the whole app (images, extensions, YouTube, playback) with a
-                // hard cap. OkHttp's default (64 in flight, a thread each) let a fast home-feed scroll
-                // plus extension loads start dozens of "OkHttp …" threads on 2–3 GB phones.
+                // R15: one dispatcher for APIs, extensions, and playback with a bounded cap.
                 .dispatcher(okhttp3.Dispatcher().apply {
-                    maxRequests = if (dev.asfakul.yumeiro.DeviceClass.lowEnd) 16 else 32
-                    maxRequestsPerHost = if (dev.asfakul.yumeiro.DeviceClass.lowEnd) 4 else 6
+                    maxRequests = if (dev.asfakul.yumeiro.DeviceClass.lowEnd) 24 else 48
+                    maxRequestsPerHost = if (dev.asfakul.yumeiro.DeviceClass.lowEnd) 8 else 12
                 })
-                .connectionPool(okhttp3.ConnectionPool(if (dev.asfakul.yumeiro.DeviceClass.lowEnd) 6 else 10, 2, TimeUnit.MINUTES))
+                .connectionPool(okhttp3.ConnectionPool(if (dev.asfakul.yumeiro.DeviceClass.lowEnd) 8 else 12, 2, TimeUnit.MINUTES))
+                .apply {
+                    if (appContext != null) {
+                        cache(Cache(File(appContext.cacheDir, "http_cache"), 32L * 1024L * 1024L))
+                    }
+                }
                 .dns(SmartDns)
                 // NBUG-13 (ADR-045): the user's proxy; off = the system selector, exactly as before.
                 .proxySelector(AppProxy)

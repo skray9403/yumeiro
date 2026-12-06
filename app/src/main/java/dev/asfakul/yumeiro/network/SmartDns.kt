@@ -5,6 +5,12 @@
  */
 package dev.asfakul.yumeiro.network
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import okhttp3.Dns
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -141,21 +147,42 @@ object SmartDns : Dns {
         return answer
     }
 
-    /** Encrypted lookup that rotates through [AUTO_PROVIDERS], starting with the last one that worked. */
+    /** Encrypted lookup that races [AUTO_PROVIDERS] with a 250ms stagger, starting with the last one that worked. */
     private fun encryptedLookup(host: String): List<InetAddress> {
-        var last: IOException? = null
-        val start = preferred
-        for (i in AUTO_PROVIDERS.indices) {
-            val idx = (start + i) % AUTO_PROVIDERS.size
-            try {
-                return alternativeLookup(host, DnsConfig(AUTO_PROVIDERS[idx], DnsTransport.DOH, DnsMode.FALLBACK, auto = true))
-                    .also { preferred = idx }
-            } catch (e: UnknownHostException) {
-                last = e // NXDOMAIN from a real resolver: another one won't know better
-                break
-            } catch (e: IOException) { last = e }
+        if (AUTO_PROVIDERS.size <= 1) {
+            val p = AUTO_PROVIDERS.first()
+            return alternativeLookup(host, DnsConfig(p, DnsTransport.DOH, DnsMode.FALLBACK, auto = true))
         }
-        throw last ?: UnknownHostException(host)
+        val start = preferred
+        val ordered = AUTO_PROVIDERS.indices.map { i -> (start + i) % AUTO_PROVIDERS.size }
+        return runBlocking(Dispatchers.IO) {
+            val ch = Channel<Pair<Int, Result<List<InetAddress>>>>(ordered.size)
+            ordered.forEachIndexed { pos, idx ->
+                launch {
+                    if (pos > 0) delay(pos * 250L)
+                    val res = runCatching {
+                        alternativeLookup(host, DnsConfig(AUTO_PROVIDERS[idx], DnsTransport.DOH, DnsMode.FALLBACK, auto = true))
+                    }
+                    ch.send(idx to res)
+                }
+            }
+            var last: Throwable? = null
+            repeat(ordered.size) {
+                val (idx, res) = ch.receive()
+                res.onSuccess { addrs ->
+                    preferred = idx
+                    coroutineContext.cancelChildren()
+                    return@runBlocking addrs
+                }.onFailure { err ->
+                    last = err
+                    if (err is UnknownHostException) {
+                        coroutineContext.cancelChildren()
+                        throw err
+                    }
+                }
+            }
+            throw (last as? IOException) ?: UnknownHostException(host)
+        }
     }
 
     /** Addresses a public name should never resolve to (block pages, sinkholes, captive DNS). */

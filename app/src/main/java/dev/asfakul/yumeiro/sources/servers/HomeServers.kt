@@ -35,7 +35,6 @@ object HomeServers {
         PLEX("Plex", SourceHub.Ecosystem.PLEX),
         DLNA("DLNA / UPnP", SourceHub.Ecosystem.DLNA),
         WEBDAV("WebDAV", SourceHub.Ecosystem.WEBDAV),
-        SMB("SMB share", SourceHub.Ecosystem.SMB),
     }
 
     /** Saved connection. [secret] is sealed (password, access token or Plex token). */
@@ -95,12 +94,11 @@ object HomeServers {
         withContext(Dispatchers.IO) {
             runCatching {
                 if (!started) start(context)
-                val base = url.trim().removeSuffix("/").let { if (kind == Kind.SMB || it.startsWith("http")) it else "http://$it" }
+                val base = url.trim().removeSuffix("/").let { if (it.startsWith("http")) it else "http://$it" }
                 val probed = when (kind) {
                     Kind.JELLYFIN, Kind.EMBY -> JellyfinClient.login(context, kind, base, user, password)
                     Kind.PLEX -> PlexClient.probe(context, base, password)
                     Kind.WEBDAV -> WebDavTree(Server(kind = kind, name = name, url = base, user = user, secret = seal(password))).also { it.list("") }.server
-                    Kind.SMB -> SmbTree(Server(kind = kind, name = name, url = base, user = user, secret = seal(password))).also { it.list("") }.server
                     Kind.DLNA -> Server(kind = kind, name = name, url = base, extra = DlnaTree.controlUrl(context, base))
                 }
                 val saved = probed.copy(name = name.ifBlank { probed.name.ifBlank { kind.label } })
@@ -135,7 +133,6 @@ object HomeServers {
                     Kind.JELLYFIN, Kind.EMBY -> JellyfinProvider(s, name)
                     Kind.PLEX -> PlexProvider(s, name)
                     Kind.WEBDAV -> TreeProvider(WebDavTree(s), name)
-                    Kind.SMB -> TreeProvider(SmbTree(s), name)
                     Kind.DLNA -> TreeProvider(DlnaTree(s), name)
                 }
             }.onFailure { Log.w(TAG, s.name, it) }.getOrNull()

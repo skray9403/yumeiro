@@ -131,9 +131,9 @@ object SetupGuides {
         steps = listOf(
             SetupGuide.Step("Find your server's address in its dashboard. Jellyfin and Emby usually use port 8096, e.g. http://192.168.1.10:8096. Plex uses 32400."),
             SetupGuide.Step("Connect your phone to the same Wi-Fi, or use the server's remote address if you've set one up."),
-            SetupGuide.Step("Tap the button for your server type and enter the address. Jellyfin, Emby, WebDAV and SMB ask for your user name and password. Plex opens a Plex sign-in instead."),
+            SetupGuide.Step("Tap the button for your server type and enter the address. Jellyfin, Emby and WebDAV ask for your user name and password. Plex opens a Plex sign-in instead."),
             SetupGuide.Step("For DLNA / UPnP, just tap DLNA. Yumeiro finds servers on your Wi-Fi by itself."),
-            SetupGuide.Step("WebDAV takes a full link (https://host/path). SMB takes smb://host/share, plus your Windows or NAS account."),
+            SetupGuide.Step("WebDAV takes a full link (https://host/path)."),
         ),
         tips = listOf(
             "Can't connect? Open the address in your phone's browser first. If that fails too, it's a network or firewall issue on the server.",

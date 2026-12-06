@@ -13,7 +13,6 @@ import dev.asfakul.yumeiro.online.OnlineLink
 import dev.asfakul.yumeiro.online.OnlineSubtitle
 import dev.asfakul.yumeiro.online.StreamAddon
 import dev.asfakul.yumeiro.online.StreamRequest
-import dev.asfakul.yumeiro.sources.ecosystem.VegaAdapter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -130,7 +129,7 @@ object StremioStreams : StreamAddon {
                     source = "Stremio · $addonName",
                     url = url,
                     referer = headers.entries.firstOrNull { it.key.equals("Referer", true) }?.value,
-                    quality = VegaAdapter.qualityOf(name, desc),
+                    quality = qualityOf(name, desc),
                     isHls = path.endsWith(".m3u8") || path.contains(".m3u8"),
                     isDash = path.endsWith(".mpd"),
                     headers = headers,
@@ -146,4 +145,17 @@ object StremioStreams : StreamAddon {
     }
 
     private fun JsonObject.str(k: String): String? = (this[k] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull?.takeIf { it.isNotBlank() }
+
+    private fun qualityOf(vararg texts: String?): Int? {
+        val combined = texts.filterNotNull().joinToString(" ").lowercase()
+        return when {
+            "2160p" in combined || "4k" in combined || "uhd" in combined -> 2160
+            "1440p" in combined || "2k" in combined -> 1440
+            "1080p" in combined || "fhd" in combined -> 1080
+            "720p" in combined || "hd" in combined -> 720
+            "480p" in combined -> 480
+            "360p" in combined -> 360
+            else -> null
+        }
+    }
 }

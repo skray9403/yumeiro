@@ -532,13 +532,33 @@ data class SearchUpdate(val api: String, val items: List<OnlineItem>, val error:
 
     internal fun loadsRunning(): Int = loadsInFlight.size
 
+    private val swrScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+
     private suspend fun loadOnce(api: MainAPI, url: String, force: Boolean): OnlineDetail = withContext(Dispatchers.IO) {
         val key = "${api.name}|$url"
         detailCache[key]?.takeIf { !force && System.currentTimeMillis() - it.at < CACHE_MS }?.let { return@withContext it.value }
         val dk = diskKey(api, "detail", url)
-        if (!force) dev.asfakul.yumeiro.cache.DataCache.read("detail", dk)?.let(dev.asfakul.yumeiro.cache.OnlineCodec::detail)?.let { saved ->
-            detailCache[key] = Timed(System.currentTimeMillis(), saved)
-            return@withContext saved
+        if (!force) {
+            dev.asfakul.yumeiro.cache.DataCache.readWithFreshness("detail", dk)?.let { entry ->
+                dev.asfakul.yumeiro.cache.OnlineCodec.detail(entry.value)?.let { saved ->
+                    detailCache[key] = Timed(System.currentTimeMillis(), saved)
+                    if (!entry.isFresh) {
+                        swrScope.launch {
+                            runCatching {
+                                val resp = withContext(ProviderBase(runCatching { api.mainUrl }.getOrDefault(""))) {
+                                    ExtensionCall.bounded(LOAD_TIMEOUT) { api.load(url) }
+                                } ?: return@runCatching
+                                val fresh = map(api, resp)
+                                detailCache[key] = Timed(System.currentTimeMillis(), fresh)
+                                if (fresh.unsupportedReason == null) {
+                                    dev.asfakul.yumeiro.cache.DataCache.write("detail", dk, dev.asfakul.yumeiro.cache.OnlineCodec.detail(fresh))
+                                }
+                            }
+                        }
+                    }
+                    return@withContext saved
+                }
+            }
         }
         val resp = withContext(ProviderBase(runCatching { api.mainUrl }.getOrDefault(""))) { ExtensionCall.bounded(LOAD_TIMEOUT) { api.load(url) } } ?: throw IllegalStateException("This title isn't available anymore")
         val detail = map(api, resp)

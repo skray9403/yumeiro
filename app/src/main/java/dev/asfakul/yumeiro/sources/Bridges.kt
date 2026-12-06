@@ -6,10 +6,8 @@
 package dev.asfakul.yumeiro.sources
 
 import android.content.Context
-import dev.asfakul.yumeiro.sources.js.JsSources
 import dev.asfakul.yumeiro.sources.servers.HomeServers
 import dev.asfakul.yumeiro.sources.stremio.StremioAddons
-import dev.asfakul.yumeiro.sources.tachiyomi.TachiyomiExtensions
 
 /** Starts all restored source bridges once per process. */
 object Bridges {
@@ -21,7 +19,5 @@ object Bridges {
         val app = context.applicationContext
         runCatching { HomeServers.start(app) }
         runCatching { StremioAddons.start(app) }
-        runCatching { JsSources.start(app) }
-        runCatching { TachiyomiExtensions.start(app) }
     }
 }
