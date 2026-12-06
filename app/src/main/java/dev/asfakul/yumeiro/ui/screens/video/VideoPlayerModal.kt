@@ -1626,16 +1626,36 @@ private fun VideoPlayerModalContent(
             dev.asfakul.yumeiro.player.VideoRotation.gpuDegrees = 0
         }
     }
+    val smoothSwipeDown by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = swipeDownPx,
+        animationSpec = androidx.compose.animation.core.spring(
+            stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+        ),
+        label = "swipe_down_morph",
+    )
+    val smoothSwipeUp by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = chrome.swipeUpPx,
+        animationSpec = androidx.compose.animation.core.spring(
+            stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+        ),
+        label = "swipe_up_morph",
+    )
     Box(
         modifier = (if (docked) Modifier.fillMaxWidth().aspectRatio(16f / 9f) else Modifier.fillMaxSize())
             .graphicsLayer {
-                if (swipeDownPx > 0f) {
-                    translationY = swipeDownPx * 0.55f
-                    val k = (1f - swipeDownPx / (size.height * 1.6f)).coerceIn(0.82f, 1f)
+                if (smoothSwipeDown > 0f) {
+                    val p = (smoothSwipeDown / (size.height * 0.65f).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                    translationY = smoothSwipeDown * 0.72f
+                    val k = 1f - (0.28f * p)
                     scaleX = k; scaleY = k
-                } else if (docked && chrome.swipeUpPx > 0f) {
-                    val p = (chrome.swipeUpPx / (size.height * 0.85f).coerceAtLeast(1f)).coerceIn(0f, 1f)
-                    translationY = -chrome.swipeUpPx * 0.22f
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.85f)
+                    shape = RoundedCornerShape((20f * p).dp)
+                    clip = true
+                } else if (docked && smoothSwipeUp > 0f) {
+                    val p = (smoothSwipeUp / (size.height * 0.85f).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                    translationY = -smoothSwipeUp * 0.22f
                     val k = 1f + (0.09f * p)
                     scaleX = k; scaleY = k
                 }

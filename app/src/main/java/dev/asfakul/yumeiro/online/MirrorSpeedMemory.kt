@@ -35,9 +35,9 @@ object MirrorSpeedMemory {
 
     private val probeClient by lazy {
         YumeiroHttp.shared.newBuilder()
-            .connectTimeout(1800, TimeUnit.MILLISECONDS)
-            .readTimeout(1800, TimeUnit.MILLISECONDS)
-            .callTimeout(2200, TimeUnit.MILLISECONDS)
+            .connectTimeout(1100, TimeUnit.MILLISECONDS)
+            .readTimeout(1100, TimeUnit.MILLISECONDS)
+            .callTimeout(1400, TimeUnit.MILLISECONDS)
             .build()
     }
 
