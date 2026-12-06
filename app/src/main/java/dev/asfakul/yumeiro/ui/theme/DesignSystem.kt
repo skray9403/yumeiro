@@ -108,9 +108,9 @@ fun artGradientFor(key: Any?): ArtGradient {
 
 /** Shared linear gradient brush for a key (cached). */
 @Composable
-fun rememberArtBrush(key: Any?): Brush = remember(key) {
-    val g = artGradientFor(key)
-    Brush.linearGradient(listOf(g.start, g.end))
+fun rememberArtBrush(key: Any?): Brush {
+    val surface = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh
+    return remember(surface) { androidx.compose.ui.graphics.SolidColor(surface) }
 }
 
 /** Round 44dp glass container for top-bar style icon buttons. */

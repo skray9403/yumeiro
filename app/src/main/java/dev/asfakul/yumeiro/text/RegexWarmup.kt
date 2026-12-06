@@ -117,7 +117,6 @@ object RegexWarmup {
         "dev.asfakul.yumeiro.stream.KvsPlayer",
         "dev.asfakul.yumeiro.stream.LinkHostsKt",
         "dev.asfakul.yumeiro.stream.LinkHosts", // T-1 info-hash patterns
-        "dev.asfakul.yumeiro.stream.torrent.TorrentPlan", // B-31 info-hash, episode in file names
         "dev.asfakul.yumeiro.stream.LiveCountry", // Live TV country filter
         "dev.asfakul.yumeiro.stream.LiveFindKt", // LIVE-1 Live TV channel and country search
         "dev.asfakul.yumeiro.online.web.SiteMetaKt", // WEB-ADD-1 site name and icon from the page

@@ -72,25 +72,7 @@ object StreamResolver {
     suspend fun resolve(context: Context, request: StreamRequest, thorough: Boolean = true): Resolution = withContext(Dispatchers.IO) {
         NetworkSettings.init(context.applicationContext)
         TorrentSettings.init(context.applicationContext)
-        // B-31 (ADR-053): the built-in engine plays torrents itself; TorrServer (if set) is the fallback.
-        val torrent = LinkHosts.classify(request.url) as? LinkHosts.Torrent
-        if (torrent != null && dev.asfakul.yumeiro.stream.torrent.TorrentStreams.enabled(context)) {
-            val opened = try {
-                dev.asfakul.yumeiro.stream.torrent.TorrentStreams.open(context, torrent.link, request.title, NetworkClient.get(context))
-            } catch (e: java.io.IOException) {
-                if (TorrentSettings.server.value.isBlank()) return@withContext Resolution.Failed("Torrent can't play", e.message ?: "The torrent didn't start.")
-                null
-            }
-            if (opened != null) return@withContext Resolution.Playable(
-                request.copy(url = opened.url, title = request.title.ifBlank { opened.name }, format = StreamFormat.PROGRESSIVE, pageUrl = request.pageUrl ?: torrent.link),
-                Sniff(MediaKind.VIDEO, "Torrent", "engine"),
-            )
-        }
-        // TOR-3: the built-in engine is on this phone but its privacy notice isn't accepted yet, and there is no
-        // TorrServer: say where to turn it on instead of only pointing at TorrServer.
-        if (torrent != null && TorrentSettings.server.value.isBlank() && !TorrentSettings.engineAccepted.value &&
-            dev.asfakul.yumeiro.stream.torrent.TorrentStreams.offered(context)
-        ) return@withContext torrentEngineOff(torrent.link)
+
         var r = resolveBlocking(request, defaultUserAgent(context), StreamInterceptors.clientFor(request.url, NetworkClient.get(context)), thorough)
         // ADCHAIN-3 (item 28): a shortener link the resolver could not open: try the plain-HTTP chain walk first.
         if (r is Resolution.NeedsBrowser || r is Resolution.Failed) AdChainBridge.after(context, request, r, thorough)?.let { r = it }

@@ -34,7 +34,7 @@ object CinemaPrefs {
         val nightModeDrc: Boolean = false,
         val hdrSdrSubtitles: Boolean = true,
         val batteryThermalGuard: Boolean = true,
-        val nectarLinkEnabled: Boolean = true,
+        val nectarLinkEnabled: Boolean = false,
         val subtitleDelayMs: Long = 0L,
         val gestureSensitivity: Float = 1.0f,
     )
@@ -53,7 +53,7 @@ object CinemaPrefs {
             nightModeDrc = p.getBoolean("night_drc", false),
             hdrSdrSubtitles = p.getBoolean("hdr_sdr_subs", true),
             batteryThermalGuard = p.getBoolean("battery_thermal_guard", true),
-            nectarLinkEnabled = p.getBoolean("nectar_link", true),
+            nectarLinkEnabled = p.getBoolean("nectar_link", false),
             subtitleDelayMs = 0L,
             gestureSensitivity = p.getFloat("gesture_sens", 1.0f),
         )

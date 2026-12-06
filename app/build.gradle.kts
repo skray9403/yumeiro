@@ -295,6 +295,10 @@ android {
       // Compressed in the APK.
       useLegacyPackaging = true
     }
+    dex {
+      // Store DEX compressed in APK (~50% smaller download size).
+      useLegacyPackaging = true
+    }
   }
 
   dependenciesInfo {
@@ -386,7 +390,6 @@ dependencies {
   implementation(libs.rxjava)
   implementation(libs.nanohttpd)
   implementation(libs.kotlinx.serialization.json)
-  implementation(libs.libtorrent4j) // B-31 (ADR-053) Java part; TV pinned to 2.1.0-38 below
   implementation(libs.kotlinx.serialization.json.okio)
   implementation(libs.kotlinx.serialization.protobuf)
   // Mangayomi-style JavaScript sources
