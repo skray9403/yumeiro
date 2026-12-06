@@ -24,7 +24,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -142,13 +144,17 @@ fun GoogleTvDetailScreen(
     val activity = context as? Activity
     LaunchedEffect(Unit) {
         activity?.window?.let { win ->
-            WindowCompat.getInsetsController(win, win.decorView).isAppearanceLightStatusBars = false
+            val ctrl = WindowCompat.getInsetsController(win, win.decorView)
+            ctrl.isAppearanceLightStatusBars = false
+            ctrl.isAppearanceLightNavigationBars = false
         }
     }
     DisposableEffect(Unit) {
         onDispose {
             activity?.window?.let { win ->
-                WindowCompat.getInsetsController(win, win.decorView).isAppearanceLightStatusBars = !palette.isDark
+                val ctrl = WindowCompat.getInsetsController(win, win.decorView)
+                ctrl.isAppearanceLightStatusBars = !palette.isDark
+                ctrl.isAppearanceLightNavigationBars = !palette.isDark
             }
         }
     }
@@ -220,11 +226,10 @@ fun GoogleTvDetailScreen(
             .fillMaxSize()
             .background(tintBg),
     ) {
+        val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .navigationBarsPadding(),
-            contentPadding = PaddingValues(bottom = 44.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 44.dp + navBottom),
         ) {
             item(key = "detail_hero") {
                 Box(

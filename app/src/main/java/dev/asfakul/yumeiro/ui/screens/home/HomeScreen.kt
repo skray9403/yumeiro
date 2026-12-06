@@ -170,7 +170,8 @@ fun HomeScreen(
     val history by OnlineHistory.entries.collectAsStateWithLifecycle()
 
     var onlineRows by remember { mutableStateOf(HomeFeedCache.load(appCtx)) }
-    var loadingFeed by remember { mutableStateOf(false) }
+    var sourcesReady by remember { mutableStateOf(ExtensionManager.providers().isNotEmpty()) }
+    var loadingFeed by remember { mutableStateOf(onlineRows.isEmpty()) }
     var airingDrops by remember { mutableStateOf<List<TmdbTracker.AiringDrop>>(emptyList()) }
     val taste by TasteProfileStore.state.collectAsStateWithLifecycle()
     var selectedFilter by remember { mutableStateOf(DiscoveryEngine.HomeFilter.ALL) }
@@ -183,6 +184,7 @@ fun HomeScreen(
         OnlineBookmarks.ensureLoaded(appCtx)
         OnlineHistory.ensureLoaded(appCtx)
         ExtensionManager.ensureLoaded(appCtx)
+        sourcesReady = true
         TasteProfileStore.init(appCtx)
         DiscoveryEngine.init(appCtx)
         LocalTraktSync.init(appCtx)
@@ -210,10 +212,12 @@ fun HomeScreen(
         } else emptyList()
     }
 
-    LaunchedEffect(extSnap.installed.size) {
+    LaunchedEffect(sourcesReady, extSnap.installed.size) {
+        if (!sourcesReady) return@LaunchedEffect
         val apis = ExtensionManager.providers()
         if (apis.isEmpty()) {
             onlineRows = emptyList()
+            loadingFeed = false
             return@LaunchedEffect
         }
         loadingFeed = true
@@ -226,6 +230,9 @@ fun HomeScreen(
                 onlineRows = collected.toList()
                 LocalCatalog.indexAll(appCtx, valid.flatMap { it.items })
             }
+        }
+        if (collected.isNotEmpty()) {
+            HomeFeedCache.save(appCtx, collected)
         }
         loadingFeed = false
     }
@@ -280,7 +287,7 @@ fun HomeScreen(
                         },
                     )
                 }
-            } else if (loadingFeed) {
+            } else if (!sourcesReady || loadingFeed) {
                 item(key = "hero_loading", contentType = "loading") {
                     Box(
                         modifier = Modifier.fillMaxWidth().height(360.dp),

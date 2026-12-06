@@ -603,17 +603,29 @@ data class SearchUpdate(val api: String, val items: List<OnlineItem>, val error:
     fun links(api: MainAPI, data: String): Flow<LinkEvent> = callbackFlow {
         val base = runCatching { api.mainUrl }.getOrNull().orEmpty()
         val job = launch(Dispatchers.IO + ProviderBase(base)) {
+            var emitted = 0
+            val skipReasons = LinkedHashSet<String>()
             val result = runCatching {
                 ExtensionCall.bounded(LINKS_TIMEOUT) {
                     api.loadLinks(
                         data, false,
                         { sub -> UrlFix.normalize(sub.url, base).takeIf { UrlFix.isHttp(it) }?.let { trySend(LinkEvent.Subtitle(OnlineSubtitle(sub.lang.ifBlank { "Unknown" }, it, sub.headers.orEmpty()))) } },
-                        { link -> trySend(mapLink(link, base)) },
+                        { link ->
+                            val ev = mapLink(link, base)
+                            if (ev is LinkEvent.Link) emitted++
+                            else if (ev is LinkEvent.Skipped) skipReasons += ev.reason
+                            trySend(ev)
+                        },
                     )
                 }
             }
             val event = result.fold(
-                { ok -> LinkEvent.Done(ok) },
+                { ok ->
+                    if (emitted == 0) {
+                        Log.w(TAG, "links ${api.name}: 0 playable (ok=$ok, skipped=${skipReasons.size} $skipReasons, data=${data.take(120)})")
+                    }
+                    LinkEvent.Done(ok, if (emitted == 0 && skipReasons.isNotEmpty()) skipReasons.joinToString(" · ") else null)
+                },
                 { e -> if (e is kotlinx.coroutines.CancellationException && e !is kotlinx.coroutines.TimeoutCancellationException) throw e
                     Log.w(TAG, "links ${api.name}", e); LinkEvent.Done(false, OnlineErrors.friendly(e, "Couldn't get links")) },
             )
