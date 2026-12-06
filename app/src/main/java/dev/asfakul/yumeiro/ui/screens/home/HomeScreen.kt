@@ -396,7 +396,7 @@ fun HomeScreen(
                                             val cwReq = remember(entry.posterUrl) {
                                                 ImageRequest.Builder(appCtx)
                                                     .data(entry.posterUrl)
-                                                    .size(640, 400)
+                                                    .size(480, 270)
                                                     .crossfade(false)
                                                     .build()
                                             }
@@ -707,8 +707,16 @@ private fun GoogleTvHeroCarousel(
                     )
                     val logoUrl = heroArt.clearLogoUrl?.takeIf { it.isNotBlank() && !logoFailed }
                     if (logoUrl != null) {
+                        val logoAppCtx = LocalContext.current.applicationContext
+                        val logoReq = remember(logoUrl) {
+                            ImageRequest.Builder(logoAppCtx)
+                                .data(logoUrl)
+                                .size(640, 200)
+                                .crossfade(false)
+                                .build()
+                        }
                         AsyncImage(
-                            model = logoUrl,
+                            model = logoReq,
                             contentDescription = item.name,
                             contentScale = ContentScale.Fit,
                             alignment = Alignment.CenterStart,
@@ -838,13 +846,12 @@ private fun GoogleTvPosterCard(
     Column(
         modifier = Modifier
             .width(118.dp)
-            .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        var resolvedPoster by remember(item.key) { mutableStateOf(item.posterUrl) }
-        LaunchedEffect(item.key, item.posterUrl) {
-            if (resolvedPoster.isNullOrBlank()) {
+        var resolvedPoster by remember(item.key, item.posterUrl) { mutableStateOf(item.posterUrl) }
+        if (resolvedPoster.isNullOrBlank()) {
+            LaunchedEffect(item.key) {
                 val art = dev.asfakul.yumeiro.online.ArtworkEnricher.enrich(
                     title = item.name,
                     url = item.url,
@@ -854,19 +861,24 @@ private fun GoogleTvPosterCard(
                 if (!art.posterUrl.isNullOrBlank()) resolvedPoster = art.posterUrl
             }
         }
+        val placeholderBg = MaterialTheme.colorScheme.surfaceContainerHigh
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
                 .clip(RoundedCornerShape(14.dp))
-                .background(rememberArtBrush(item.key)),
+                .then(
+                    if (resolvedPoster.isNullOrBlank()) Modifier.background(rememberArtBrush(item.key))
+                    else Modifier.background(placeholderBg)
+                ),
         ) {
-            if (!resolvedPoster.isNullOrBlank()) {
+            val url = resolvedPoster
+            if (!url.isNullOrBlank()) {
                 val cardAppCtx = LocalContext.current.applicationContext
-                val posterReq = remember(resolvedPoster) {
+                val posterReq = remember(url) {
                     ImageRequest.Builder(cardAppCtx)
-                        .data(resolvedPoster)
-                        .size(360, 540)
+                        .data(url)
+                        .size(240, 360)
                         .crossfade(false)
                         .build()
                 }

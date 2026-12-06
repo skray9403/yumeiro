@@ -17,7 +17,7 @@ object Edition {
     val label: String get() = if (isTv) "Yumeiro TV" else "Yumeiro"
 
     /** Poster memory cache share of the heap: TV sticks have little memory and big posters. */
-    val imageMemoryShare: Double get() = if (isTv) 0.12 else 0.20
+    val imageMemoryShare: Double get() = if (isTv) 0.10 else 0.08
     /** Network buffer ceiling (ms): TV boxes keep less in memory, phones ride out mobile data jitter. */
     val maxBufferMs: Int get() = if (isTv) 40_000 else 50_000
 }
